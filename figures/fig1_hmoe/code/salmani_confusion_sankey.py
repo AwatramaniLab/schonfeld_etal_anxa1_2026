@@ -14,7 +14,7 @@ from matplotlib.path import Path as MplPath
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
-import figio                                   # noqa: E402
+import figio
 import plot_salmani_author_vs_hmoe_umap as S
 
 FAMILY_COLORS = {"Sox6": "#0173B2", "Calb1": "#DE8F05", "Gad2": "#2ca02c"}
@@ -40,7 +40,6 @@ def panel_G(d):
     cm = ct.to_numpy().astype(float)
     row = cm / cm.sum(1, keepdims=True) * 100
     support = cm.sum(1).astype(int)
-    dom_frac = 100 * cm.max(1).sum() / cm.sum()
     nr = len(MDA_TERR)
 
     cmap = plt.cm.Blues
@@ -85,7 +84,6 @@ def panel_G(d):
     fig.tight_layout(pad=0.4)
     stem = OUTDIR / "salmani_panel_G_territory_family_confusion"
     figio.save_panel(fig, stem)
-    print(f"  {stem.name}: {dom_frac:.1f}% dominant-family")
 
 
 def _ribbon(ax, x0, x1, yl0, yl1, yr0, yr1, color, alpha):
@@ -131,13 +129,11 @@ def panel_H(d, min_cells=8):
 
     fig, ax = plt.subplots(figsize=(11.0, 12.2))
     barw, xL, xR = 0.020, 0.315, 0.685
-    kept = 0
     for (i, j), (l0, l1) in segL.items():
         r0, r1 = segR[(i, j)]
         frac = M[i, j] / lt[i]
         alpha = float(np.clip(0.10 + 0.72 * frac, 0.10, 0.80))
         _ribbon(ax, xL, xR, 1 - l1, 1 - l0, 1 - r1, 1 - r0, NH_COLORS.get(left[i], "#999"), alpha)
-        kept += M[i, j]
 
     for i in range(len(left)):
         y = 1 - (topL[i] + hL[i])
@@ -160,12 +156,10 @@ def panel_H(d, min_cells=8):
     ax.set_xlim(0, 1); ax.set_ylim(-0.015, 1.05); ax.axis("off")
     stem = OUTDIR / "salmani_panel_H_neighborhood_subtype_sankey"
     figio.save_panel(fig, stem, pad_inches=0.05)
-    print(f"  {stem.name}: {len(segL)} ribbons, {100*kept/N:.1f}% of cells")
 
 
 def main():
     d = load_da()
-    print(f"cells: {len(d):,}")
     panel_G(d)
     panel_H(d)
 

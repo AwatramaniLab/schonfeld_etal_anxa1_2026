@@ -1,4 +1,4 @@
-"""Sparse donor-pseudobulk utilities for depth-corrected transfer evidence."""
+"""Sparse donor-pseudobulk utilities."""
 
 from __future__ import annotations
 
@@ -12,7 +12,23 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from .hmoe_preprocessing import validate_raw_counts
+
+def _count_values(matrix: Any) -> np.ndarray:
+    if sp.issparse(matrix):
+        return np.asarray(matrix.data)
+    return np.asarray(matrix)
+
+
+def validate_raw_counts(matrix: Any) -> None:
+    if len(matrix.shape) != 2:
+        raise ValueError(f"count matrix must be 2D, got {matrix.shape}")
+    values = _count_values(matrix)
+    if not np.isfinite(values).all():
+        raise ValueError("count matrix contains non-finite values")
+    if (values < 0).any():
+        raise ValueError("count matrix contains negative values")
+    if not np.allclose(values, np.rint(values), rtol=0, atol=1e-6):
+        raise ValueError("count matrix is not integer-like raw counts")
 
 
 @dataclass(frozen=True)
@@ -509,61 +525,3 @@ def log2_cpm(
     if prior_count <= 0:
         raise ValueError("prior count must be positive")
     return np.log2((matrix + prior_count) / libraries[:, None] * 1e6)
-
-
-def center_within_study(
-    expression: np.ndarray,
-    studies: Sequence[str],
-) -> np.ndarray:
-    """Remove study-wide gene means while retaining population differences."""
-
-    matrix = np.asarray(expression, dtype=np.float64)
-    labels = np.asarray(studies).astype(str)
-    if matrix.ndim != 2 or len(labels) != matrix.shape[0]:
-        raise ValueError("expression rows and study labels do not align")
-    centered = np.empty_like(matrix)
-    for study in sorted(set(labels)):
-        mask = labels == study
-        centered[mask] = matrix[mask] - matrix[mask].mean(axis=0, keepdims=True)
-    return centered
-
-
-def population_centroids(
-    expression: np.ndarray,
-    populations: Sequence[str],
-) -> tuple[np.ndarray, list[str]]:
-    """Compute equal-donor median centroids for each population."""
-
-    matrix = np.asarray(expression, dtype=np.float64)
-    labels = np.asarray(populations).astype(str)
-    if matrix.ndim != 2 or len(labels) != matrix.shape[0]:
-        raise ValueError("expression rows and population labels do not align")
-    ordered = sorted(set(labels))
-    centroids = np.vstack(
-        [np.median(matrix[labels == population], axis=0) for population in ordered]
-    )
-    return centroids, ordered
-
-
-def pearson_correlation_matrix(
-    query: np.ndarray,
-    reference: np.ndarray,
-) -> np.ndarray:
-    """Correlate rows after per-profile centering with zero-variance handling."""
-
-    query = np.asarray(query, dtype=np.float64)
-    reference = np.asarray(reference, dtype=np.float64)
-    if query.ndim != 2 or reference.ndim != 2 or query.shape[1] != reference.shape[1]:
-        raise ValueError("query and reference matrices must share feature columns")
-    query_centered = query - query.mean(axis=1, keepdims=True)
-    reference_centered = reference - reference.mean(axis=1, keepdims=True)
-    numerator = query_centered @ reference_centered.T
-    denominator = np.linalg.norm(query_centered, axis=1, keepdims=True) * np.linalg.norm(
-        reference_centered, axis=1, keepdims=True
-    ).T
-    return np.divide(
-        numerator,
-        denominator,
-        out=np.full_like(numerator, np.nan),
-        where=denominator > 0,
-    )

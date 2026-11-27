@@ -184,7 +184,7 @@ def test_unranked_selectivity_rows_require_explicit_empty_rank_fields():
 def test_unavailable_joint_rank_can_retain_one_available_axis_percentile():
     frame = _selectivity_row().assign(
         brainwide_effect=float("nan"),
-        brainwide_status="pending_external_brainwide_rna",
+        brainwide_status="insufficient_comparator_support",
         rank_status="unavailable",
         within_da_percentile=1.0,
         brainwide_percentile=float("nan"),

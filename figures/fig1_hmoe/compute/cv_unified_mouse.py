@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""5-fold stratified cross-validation of the UNIFIED HMoE on mouse LRRK2."""
+"""Five-fold stratified cross-validation of the HMoE on the mouse reference.
+
+Run: make fig1-cv
+"""
 
 import sys, json, gc, shutil
 import anndata as ad
@@ -25,10 +28,6 @@ OUT_JSON = ARTIFACT_ROOT / "cv5_metrics_mouse.json"
 
 
 def main():
-    print("=" * 70)
-    print("5-FOLD CV: UNIFIED HMoE (raw shallow + SCT deep), mouse LRRK2")
-    print("=" * 70)
-
     meta = json.loads(MODEL_TEMPLATE.read_text())
     EXCL = set(meta.get("excluded_leaves", []))
 
@@ -42,11 +41,8 @@ def main():
     valid = np.where(~np.isin(y, list(EXCL)))[0]
     Xv, yv = X[valid].copy(), y[valid]
     del X; gc.collect()
-    print(f"In-model cells: {len(yv)} (excluded {sorted(EXCL)})")
 
-    common = dict(gene_names=gene_names, model_type="logreg", feature_method="f_classif",
-                  topk=200, min_pct=0.005, min_diff_pct=0.001, height_train=8,
-                  shared_features=False, seed=SEED,
+    common = dict(gene_names=gene_names, topk=200, height_train=8, seed=SEED,
                   excluded_leaves=meta.get("excluded_leaves", []), root_key=meta["root_key"])
 
     skf = StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED)
@@ -54,8 +50,7 @@ def main():
     leaves_ref = None
     oof_P = None
 
-    for fi, (tr, te) in enumerate(skf.split(np.arange(len(yv)), yv), 1):
-        print(f"\n=== Fold {fi}/{N_SPLITS}: train={len(tr)}  test={len(te)} ===", flush=True)
+    for tr, te in skf.split(np.arange(len(yv)), yv):
         for d in (RAW_TMP, SCT_TMP):
             shutil.rmtree(d, ignore_errors=True)
         train_v4_improved(Xv[tr], yv[tr], meta["tree"], out_dir=str(RAW_TMP),
@@ -74,15 +69,10 @@ def main():
             assert leaves == leaves_ref, "leaf order changed across folds!"
         P = predict_unified(bundle, Xv[te])["P_sub"]
         oof_P[te] = P
-        m = metrics(yv[te], P, leaves)
-        fold_metrics.append(m)
-        print(f"  fold sub={m['accuracy']*100:.2f}%  fam={m['family_accuracy']*100:.2f}%  "
-              f"bal={m['balanced_accuracy']*100:.2f}%  F1={m['f1_macro']:.3f}  "
-              f"AUC={m['roc_auc_macro']:.4f}  PR-AUC={m['pr_auc_macro']:.4f}", flush=True)
+        fold_metrics.append(metrics(yv[te], P, leaves))
         del bundle, P; gc.collect()
 
-    scalar_keys = [k for k, v in fold_metrics[0].items()
-                   if isinstance(v, (int, float)) and k not in ("n", "n_correct")]
+    scalar_keys = [k for k in fold_metrics[0] if k != "per_class"]
     agg = {k: {"mean": float(np.mean([fm[k] for fm in fold_metrics])),
                "std": float(np.std([fm[k] for fm in fold_metrics]))} for k in scalar_keys}
 
@@ -93,61 +83,20 @@ def main():
     } for pk in pc_keys} for leaf in leaves_ref}
 
     pooled = metrics(yv, oof_P, leaves_ref)
-    pooled_per_class = pooled.pop("per_class")
-
-    oof_pred = np.array([leaves_ref[i] for i in oof_P.argmax(1)])
-    np.savez(OUT_JSON.with_name("cv5_oof_predictions.npz"),
-             gt=yv.astype(str), pred=oof_pred.astype(str), leaves=np.array(leaves_ref))
+    pooled.pop("per_class")
 
     out = {
-        "description": "5-fold stratified CV (seed 42) of the unified HMoE architecture "
-                       "(raw shallow + SCT deep) on mouse LRRK2 in-model cells. Each fold "
-                       "trains on 4/5 and evaluates on the held-out 1/5; every cell predicted "
-                       "once out-of-fold. Same recipe as the deployed v4_improved_unified. "
-                       "All rate metrics are one-vs-rest per leaf, macro or support-weighted.",
+        "description": "5-fold stratified CV (seed 42) of the HMoE on mouse reference in-model "
+                       "cells; each cell is predicted once out-of-fold. Rate metrics are "
+                       "one-vs-rest per leaf, macro or support-weighted.",
         "n_splits": N_SPLITS, "seed": SEED, "n_cells": int(len(yv)),
         "excluded_leaves": sorted(EXCL),
         "mean_std_across_folds": agg,
-        "per_fold": fold_metrics,
         "per_class_mean_std": per_class_agg,
         "pooled_out_of_fold": pooled,
-        "pooled_out_of_fold_per_class": pooled_per_class,
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(out, indent=2))
-
-    def line(label, key, pct=True, prec=2):
-        m, s = agg[key]["mean"], agg[key]["std"]
-        if pct:
-            return f"  {label:24s} {m*100:6.2f}% ± {s*100:.2f}%"
-        return f"  {label:24s} {m:7.4f} ± {s:.4f}"
-
-    print("\n" + "=" * 70)
-    print(f"5-FOLD CV RESULTS  (mean ± std across folds; n={len(yv)} in-model cells)")
-    print("=" * 70)
-    print(line("Accuracy (subtype)", "accuracy"))
-    print(line("Balanced accuracy", "balanced_accuracy"))
-    print(line("Family accuracy", "family_accuracy"))
-    print(line("Precision macro (PPV)", "precision_macro"))
-    print(line("Recall macro (sens)", "recall_macro"))
-    print(line("Specificity macro", "specificity_macro"))
-    print(line("NPV macro", "npv_macro"))
-    print(line("F1 macro", "f1_macro"))
-    print(line("Precision weighted", "precision_weighted"))
-    print(line("Recall weighted", "recall_weighted"))
-    print(line("F1 weighted", "f1_weighted"))
-    print(line("ROC-AUC macro", "roc_auc_macro", pct=False))
-    print(line("ROC-AUC weighted", "roc_auc_weighted", pct=False))
-    print(line("PR-AUC macro", "pr_auc_macro", pct=False))
-    print(line("PR-AUC weighted", "pr_auc_weighted", pct=False))
-    print(line("Cohen kappa", "cohen_kappa", pct=False))
-    print(line("MCC", "mcc", pct=False))
-    print(line("Mean confidence", "mean_confidence"))
-    print(f"\n  -- pooled out-of-fold (each cell predicted once) --")
-    print(f"  Subtype accuracy : {pooled['accuracy']*100:.2f}%  ({pooled['n_correct']}/{pooled['n']})")
-    print(f"  Family accuracy  : {pooled['family_accuracy']*100:.2f}%")
-    print(f"  F1 macro / AUC   : {pooled['f1_macro']:.3f} / {pooled['roc_auc_macro']:.4f}")
-    print(f"\nSaved -> {OUT_JSON}")
 
     for d in (RAW_TMP, SCT_TMP):
         shutil.rmtree(d, ignore_errors=True)

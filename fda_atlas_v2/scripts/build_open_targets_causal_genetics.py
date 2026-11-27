@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Acquire Open Targets gene evidence for the matched studies and join it to the FDA target universe."""
+"""Acquire Open Targets gene evidence for the matched studies and join it to the FDA target universe.
+
+Run:  python scripts/build_open_targets_causal_genetics.py
+"""
 
 from __future__ import annotations
 

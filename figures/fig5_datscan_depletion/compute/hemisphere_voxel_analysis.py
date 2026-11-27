@@ -2,7 +2,6 @@
 """Hemisphere-aligned voxel analysis for Figure 5."""
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 
 import nibabel as nib
@@ -30,18 +29,6 @@ def _required_file(path: Path, description: str) -> Path:
     return path
 
 
-def _aggregate_content_hash(paths: list[Path]) -> str:
-    """Hash an ordered input set without exposing participant-bearing filenames."""
-    aggregate = hashlib.sha256()
-    for path in paths:
-        item = hashlib.sha256()
-        with path.open("rb") as handle:
-            for block in iter(lambda: handle.read(1 << 20), b""):
-                item.update(block)
-        aggregate.update(item.digest())
-    return aggregate.hexdigest()
-
-
 def _canonicalize_volume(values: np.ndarray, more_affected_side: str) -> np.ndarray:
     """Place the clinically more-affected hemisphere at world x less than zero."""
     return np.flip(values, axis=0) if more_affected_side == "L" else values
@@ -56,7 +43,7 @@ def _block_bootstrap_correspondence(
     seed: int = 42,
     n_bootstrap: int = 500,
 ) -> dict[str, float | tuple[float, float]]:
-    """Estimate paired 6 mm block-bootstrap projection correspondences."""
+    """Estimate 6 mm block-bootstrap projection correspondences."""
     ijk = np.array(np.where(mask)).T
     millimetres = (affine[:3, :3] @ ijk.T + affine[:3, 3:]).T
     blocks = np.floor(millimetres / 6.0).astype(np.int64)
@@ -90,36 +77,15 @@ def _block_bootstrap_correspondence(
 
     bootstrap = {
         group: np.array([resampled(group, sample) for sample in samples])
-        for group in ("Anxa1", "Sox6-rest")
+        for group in ("Anxa1", "Sox6-all")
     }
-    difference = bootstrap["Anxa1"] - bootstrap["Sox6-rest"]
-    difference = difference[np.isfinite(difference)]
-    observed_difference = observed("Anxa1") - observed("Sox6-rest")
-    standard_error = difference.std()
-    p_value = (
-        0.0
-        if standard_error <= 0
-        else float(2 * norm.sf(abs(observed_difference) / standard_error))
-    )
     result: dict[str, float | tuple[float, float]] = {
-        "dRho": observed_difference,
-        "ci": (
-            float(np.percentile(difference, 2.5)),
-            float(np.percentile(difference, 97.5)),
-        ),
-        "p": p_value,
         "rho_anxa1": observed("Anxa1"),
         "rho_sox6all": observed("Sox6-all"),
-        "rho_sox6rest": observed("Sox6-rest"),
     }
-
-    bootstrap["Sox6-all"] = np.array(
-        [resampled("Sox6-all", sample) for sample in samples]
-    )
     for group, key in (
         ("Anxa1", "anxa1"),
         ("Sox6-all", "sox6all"),
-        ("Sox6-rest", "sox6rest"),
     ):
         values = bootstrap[group][np.isfinite(bootstrap[group])]
         rho = observed(group)
@@ -225,28 +191,24 @@ def compute_hemisphere_voxel_analysis(
     def load_volume(patient: int, more_affected_side: str):
         path = volume_dir / f"{patient}_suvr.nii.gz"
         if not path.is_file():
-            return None, path
+            return None
         image_data = nib.load(path)
         if image_data.shape != fsl_reference.shape or not np.allclose(
             image_data.affine, fsl_reference.affine, rtol=0.0, atol=1e-5
         ):
             raise ValueError(f"Registered DaTscan volume is not on the FSL grid: {path}")
         values = np.clip(image_data.get_fdata() - 1, 0, None)
-        return _canonicalize_volume(values, more_affected_side), path
+        return _canonicalize_volume(values, more_affected_side)
 
     gba_volumes = []
     idiopathic_volumes = []
-    volume_paths = []
     for gba_patient, gba_side, idiopathic_patient, idiopathic_side in pairs:
-        gba_volume, gba_path = load_volume(gba_patient, gba_side)
-        idiopathic_volume, idiopathic_path = load_volume(
-            idiopathic_patient, idiopathic_side
-        )
+        gba_volume = load_volume(gba_patient, gba_side)
+        idiopathic_volume = load_volume(idiopathic_patient, idiopathic_side)
         if gba_volume is None or idiopathic_volume is None:
             continue
         gba_volumes.append(gba_volume)
         idiopathic_volumes.append(idiopathic_volume)
-        volume_paths.extend([gba_path, idiopathic_path])
     if not gba_volumes:
         raise RuntimeError("No matched GBA and idiopathic DaTscan volumes were available")
 
@@ -309,14 +271,4 @@ def compute_hemisphere_voxel_analysis(
         "MA": concordance["MA"],
         "LA": concordance["LA"],
         "n_pairs": len(gba_volumes),
-        "input_volume_count": len(volume_paths),
-        "input_volume_set_sha256": _aggregate_content_hash(volume_paths),
-        "input_paths": [
-            cohort_path,
-            scan_path,
-            osgk_path,
-            frame.fsl_2mm_path,
-            frame.locked_bins_path,
-            frame.annotation_path,
-        ],
     }

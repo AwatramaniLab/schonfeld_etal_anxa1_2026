@@ -1,31 +1,12 @@
 """Non-negative PARAFAC projection of sender subtypes onto spatial receiver bins with a ligand-variability filter."""
 import numpy as np
 
-from lib.parafac_pipeline import blend_family, fit_factors, reconstruction_candidates
-
-
-def intra_family_r(projection, subtypes):
-    families = {"Sox6": [], "Calb1": [], "Gad2": [], "Lef1": []}
-    for i, s in enumerate(subtypes):
-        for fam in families:
-            if s.startswith(fam):
-                families[fam].append(i)
-                break
-    corr = np.corrcoef(projection)
-    fam_rs = []
-    for idxs in families.values():
-        if len(idxs) >= 2:
-            fam_corr = corr[np.ix_(idxs, idxs)]
-            upper = fam_corr[np.triu_indices_from(fam_corr, k=1)]
-            upper = upper[~np.isnan(upper)]
-            if len(upper) > 0:
-                fam_rs.append(upper.mean())
-    return np.mean(fam_rs) if fam_rs else 0.0
+from lib.parafac_pipeline import blend_family, fit_factors, top_components
 
 
 def tensor_factor_cp_projection(subtype_expr, sender_genes, recv_bin_expr, recv_genes, lr_pairs,
                                 subtypes, min_lig_subtype_cv=0.3, n_factors=20, l1_receiver=0.05,
-                                seed=42, force_method="top3"):
+                                seed=42):
     S, K, M = subtype_expr.shape[0], len(lr_pairs), recv_bin_expr.shape[0]
     sender_idx = {g: i for i, g in enumerate(sender_genes)}
     recv_idx = {g: i for i, g in enumerate(recv_genes)}
@@ -43,7 +24,6 @@ def tensor_factor_cp_projection(subtype_expr, sender_genes, recv_bin_expr, recv_
     specific = lig_cv >= min_lig_subtype_cv
     sender_spec = sender_lig[:, specific]
     recv_spec = recv_rec[:, specific]
-    spec_lr = lr_pairs.iloc[np.where(specific)[0]].reset_index(drop=True)
     Kp = int(specific.sum())
 
     T = np.zeros((Kp, S, M), dtype=np.float32)
@@ -54,11 +34,9 @@ def tensor_factor_cp_projection(subtype_expr, sender_genes, recv_bin_expr, recv_
         if norm > 1e-8:
             T[k] /= norm
 
-    S_mat, R_mat, W, LR_mat = fit_factors(T, n_factors, l1_receiver, seed)
-    candidates, factor_cvs = reconstruction_candidates(S_mat, W, R_mat, subtypes, intra_family_r)
-    forced = [c for c in candidates if c[0] == force_method]
-    best_name, _, best_proj = forced[0] if forced else candidates[0]
-    projection_norm = best_proj / np.maximum(best_proj.sum(axis=1, keepdims=True), 1e-10)
+    S_mat, R_mat, W, _ = fit_factors(T, n_factors, l1_receiver, seed)
+    proj = top_components(S_mat, W, R_mat)
+    projection_norm = proj / np.maximum(proj.sum(axis=1, keepdims=True), 1e-10)
 
     families = {"Sox6": [], "Calb1": [], "Gad2": []}
     for i, s in enumerate(subtypes):
@@ -88,7 +66,4 @@ def tensor_factor_cp_projection(subtype_expr, sender_genes, recv_bin_expr, recv_
                 fam_tensor[ki] /= norm
         blend_family(projection_norm, idxs, fam_tensor, n_fam, seed)
 
-    projection_norm = projection_norm / np.maximum(projection_norm.sum(axis=1, keepdims=True), 1e-10)
-    factors = {"sender": S_mat, "receiver": R_mat, "lr": LR_mat, "weights": W,
-               "factor_cvs": factor_cvs, "lr_pairs": spec_lr, "method": best_name + "+hierarchical"}
-    return projection_norm, factors
+    return projection_norm / np.maximum(projection_norm.sum(axis=1, keepdims=True), 1e-10)

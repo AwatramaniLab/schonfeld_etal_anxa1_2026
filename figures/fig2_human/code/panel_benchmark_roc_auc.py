@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 - cross-species DA family classification benchmark (Accuracy)."""
+"""Figure 2 - cross-species DA family classification benchmark (Accuracy).
+
+Run: python panel_benchmark_roc_auc.py
+"""
 import sys
 from pathlib import Path
 
@@ -18,7 +21,7 @@ FROZEN = HERE.parent / "frozen"
 N_TOTAL, N_POS = 22048, 15147
 MAJORITY_ACC = N_POS / N_TOTAL
 REFERENCE = "HMoE"
-EFFECT_THRESHOLDS = (0.05, 0.10, 0.20)
+EFFECT_THRESHOLDS = (0.10, 0.20)
 XMIN = 0.30
 
 CATEGORY_COLORS = {
@@ -42,9 +45,9 @@ def effect_size_stars(delta, significant):
     if not significant:
         return "ns"
     d = abs(delta)
-    if d >= EFFECT_THRESHOLDS[2]:
-        return "***"
     if d >= EFFECT_THRESHOLDS[1]:
+        return "***"
+    if d >= EFFECT_THRESHOLDS[0]:
         return "**"
     return "*"
 

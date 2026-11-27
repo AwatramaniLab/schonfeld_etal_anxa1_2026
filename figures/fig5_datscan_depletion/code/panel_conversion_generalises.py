@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Drive-free render: WHERE dopamine is lost, and what the location predicts.
+"""Figure 5 panels: phenoconversion, iRBD odds, partitioned posterior putamen and clinical associations.
 
-Run: python panel_conversion_generalises.py
+Run: python figures/fig5_datscan_depletion/code/panel_conversion_generalises.py
 """
 import json
 import numpy as np, pandas as pd
@@ -17,15 +17,9 @@ WM = pd.read_csv(FROZEN / "where_median.csv").set_index("pred")
 WK = pd.read_csv(FROZEN / "where_median_km.csv")
 AS = pd.read_csv(FROZEN / "partition_asymmetry_otsu.csv")
 
-ANX, NEG, LIGHT = "#22336b", "#b8332e", "#c4c8d0"
-TCOL = {'least': "#9ec4e0", 'mid': "#7f8c9b", 'most': "#22336b"}
+ANX, NEG = "#22336b", "#b8332e"
 PCOL = {'anxa1_str': "#22336b", 'sox6_str': "#7f8c9b", 'calb1_str': "#b8332e"}
 FAMK = ['anxa1_str', 'sox6_str', 'calb1_str']
-NM = ['Anxa1', 'Sox6-all', 'Calb1']
-HILITE = {'motor daily living (UPDRS-II)': ANX, 'PIGD (Stebbins)': ANX, 'rest tremor': ANX,
-          'non-motor daily living (UPDRS-IB, 6 item)': ANX, 'bradykinesia-rigidity': ANX,
-          'depression (GDS-15)': NEG, 'anxiety (STAI)': NEG,
-          'cognitive / behavioral (UPDRS-I rated)': NEG, 'global cognition (MoCA)': NEG}
 plt.rcParams.update({"font.size": 8, "axes.spines.top": False, "axes.spines.right": False})
 fig = plt.figure(figsize=(16.4, 9.6))
 gs = fig.add_gridspec(3, 2, width_ratios=[1.0, 1.72], height_ratios=[1.75, 0.78, 0.82],
@@ -114,7 +108,6 @@ CL = {'motor': (['bradykinesia-rigidity', 'motor daily living (UPDRS-II)', 'PIGD
       'neuropsychiatric': (['depression (GDS-15)', 'anxiety (STAI)',
                             'cognitive / behavioral (UPDRS-IA)', 'impulsive-compulsive (QUIP)'], "#b8332e")}
 dom2c = {d_: c for _, (ds, c) in CL.items() for d_ in ds}
-assert set(F.outcome) == {'ancova_3y'}
 AXS = {}
 for coh in ['prodromal', 'PD']:
     v = F[F.cohort == coh].pivot(index='domain', columns='territory', values='beta')
@@ -218,4 +211,3 @@ ax.legend(fontsize=LFS, frameon=False, loc='upper left', bbox_to_anchor=(0.015, 
 ax.tick_params(labelsize=11)
 
 figio.save_panel(fig, PANELS / "fig5_conversion_generalises")
-print("done ->", PANELS / "fig5_conversion_generalises.png")

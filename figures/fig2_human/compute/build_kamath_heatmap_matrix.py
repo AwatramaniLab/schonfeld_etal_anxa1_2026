@@ -162,9 +162,6 @@ def main():
         "VLO": float(VLO), "VHI": float(VHI),
     }
     (FROZEN / "kamath_heatmap_meta.json").write_text(json.dumps(meta, indent=2))
-    print(f"wrote kamath_heatmap_matrix.parquet ({len(genes)} genes x {Z.shape[1]} cells), "
-          f"agg ({Za.shape[1]} cells), meta ({len(subs)} subtypes)")
-    print("  Anxa1+ block:", ", ".join(anx_genes))
 
 
 if __name__ == "__main__":

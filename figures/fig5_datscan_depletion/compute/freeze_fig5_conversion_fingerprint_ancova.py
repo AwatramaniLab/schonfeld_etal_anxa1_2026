@@ -1,11 +1,10 @@
 #!/usr/bin/env python
-"""Whole-striatum family coefficients for the 3-year change in 22 clinical assessments.
+"""Whole-striatum Anxa1- and Calb1-field coefficients for the 3-year change in 22 clinical assessments.
 
-Run: python freeze_fig5_conversion_fingerprint_ancova.py
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_conversion_fingerprint_ancova.py
 """
 import os, numpy as np, pandas as pd, warnings; warnings.filterwarnings('ignore')
 import statsmodels.api as sm
-from statsmodels.stats.multitest import multipletests
 import updrs_util as uu
 from math import ceil
 from conversion_paths import PRIVATE
@@ -84,29 +83,28 @@ Rq = ['DRMVIVID', 'DRMAGRAC', 'DRMNOCTB', 'SLPLMBMV', 'SLPINJUR', 'DRMVERBL', 'D
 for c in Rq: rbd[c] = num(rbd, c)
 rbd['v'] = rbd[Rq].sum(axis=1, min_count=need(Rq))
 
-MOT, NM, COG, NP = 'motor', 'non-motor', 'cognition', 'neuropsychiatric'
-DOM = [(u3, 'brady_rig', 'bradykinesia-rigidity', MOT, True),
-       (u3, 'rest_tremor', 'rest tremor', MOT, True),
-       (u3, 'action_tremor', 'action/postural tremor', MOT, True),
-       (u23, 'pigd', 'PIGD (Stebbins)', MOT, True),
-       (u2, 'v', 'motor daily living (UPDRS-II)', MOT, True),
-       (adl, 'v', 'Schwab & England ADL', MOT, False),
-       (u1p, 'ib6', 'non-motor daily living (UPDRS-IB, 6 item)', NM, True),
-       (u1p, 'pain', 'Pain (UPDRS 1.9)', NM, True),
-       (scp, 'v', 'autonomic symptoms (SCOPA-AUT 4-21)', NM, True),
-       (scp, 'bulbar', 'bulbar: swallow/drool (SCOPA 1-3)', NM, True),
-       (ess, 'v', 'daytime sleepiness (ESS)', NM, True),
-       (rbd, 'v', 'RBD symptoms (RBDSQ)', NM, True),
-       (u1, 'v', 'cognitive / behavioral (UPDRS-IA)', NP, True),
-       (gds, 'v', 'depression (GDS-15)', NP, True),
-       (stai, 'v', 'anxiety (STAI)', NP, True),
-       (quip, 'v', 'impulsive-compulsive (QUIP)', NP, True),
-       (moca, 'v', 'global cognition (MoCA)', COG, False),
-       (ben, 'v', 'visuospatial (Benton JLO)', COG, False),
-       (hvlt, 'v', 'verbal learning (HVLT-R)', COG, False),
-       (lns, 'v', 'working memory (LNS)', COG, False),
-       (sdmt, 'v', 'processing speed (SDMT)', COG, False),
-       (sft, 'v', 'semantic fluency', COG, False)]
+DOM = [(u3, 'brady_rig', 'bradykinesia-rigidity', True),
+       (u3, 'rest_tremor', 'rest tremor', True),
+       (u3, 'action_tremor', 'action/postural tremor', True),
+       (u23, 'pigd', 'PIGD (Stebbins)', True),
+       (u2, 'v', 'motor daily living (UPDRS-II)', True),
+       (adl, 'v', 'Schwab & England ADL', False),
+       (u1p, 'ib6', 'non-motor daily living (UPDRS-IB, 6 item)', True),
+       (u1p, 'pain', 'Pain (UPDRS 1.9)', True),
+       (scp, 'v', 'autonomic symptoms (SCOPA-AUT 4-21)', True),
+       (scp, 'bulbar', 'bulbar: swallow/drool (SCOPA 1-3)', True),
+       (ess, 'v', 'daytime sleepiness (ESS)', True),
+       (rbd, 'v', 'RBD symptoms (RBDSQ)', True),
+       (u1, 'v', 'cognitive / behavioral (UPDRS-IA)', True),
+       (gds, 'v', 'depression (GDS-15)', True),
+       (stai, 'v', 'anxiety (STAI)', True),
+       (quip, 'v', 'impulsive-compulsive (QUIP)', True),
+       (moca, 'v', 'global cognition (MoCA)', False),
+       (ben, 'v', 'visuospatial (Benton JLO)', False),
+       (hvlt, 'v', 'verbal learning (HVLT-R)', False),
+       (lns, 'v', 'working memory (LNS)', False),
+       (sdmt, 'v', 'processing speed (SDMT)', False),
+       (sft, 'v', 'semantic fluency', False)]
 
 def nearest_level(tab, col, sdt):
     t = tab.dropna(subset=[col]).copy()
@@ -125,14 +123,14 @@ def followup(tab, col, sdt, lo=2.0, hi=5.0, target=3.0):
 T = pd.read_parquet(PRIVATE / "family_terr_sbr.parquet")
 prog = pd.read_parquet(PRIVATE / "cohort_progression.parquet")
 surv = pd.read_parquet(PRIVATE / "cohort_phenoconversion.parquet")
-TERR = [('anxa1_str', 'Anxa1-assoc.'), ('sox6_str', 'Sox6-all'), ('sox6r_str', 'Sox6 non-Anxa1'), ('calb1_str', 'Calb1')]
+TERR = [('anxa1_str', 'Anxa1-assoc.'), ('calb1_str', 'Calb1')]
 rows = []
 for cname, base in [("prodromal", surv), ("PD", prog[prog.COHORT_DEFINITION == "Parkinson's Disease"])]:
     d = base[['PATNO', 'scan_dt', 'age', 'sex', 'xing_striatum']].merge(T, on='PATNO')
     d['age_z'] = zs(d.age); d['sexf'] = d.sex.astype(float); d['glob'] = -zs(d.xing_striatum)
     for k, _ in TERR: d['dep_' + k] = -zs(d[k])
     sdt = d.set_index('PATNO').scan_dt
-    for tab, col, lab, grp, hiw in DOM:
+    for tab, col, lab, hiw in DOM:
         tb = tab[tab.PATNO.isin(set(d.PATNO))]
         b = nearest_level(tb, col, sdt); fu, yr = followup(tb, col, sdt)
         g = d.copy(); g['b0'] = g.PATNO.map(b)
@@ -146,15 +144,6 @@ for cname, base in [("prodromal", surv), ("PD", prog[prog.COHORT_DEFINITION == "
         Z = pd.concat([g[['glob', 'b0z', 'age_z', 'sexf', 'yr']], Dm], axis=1)
         for k, klab in TERR:
             m = sm.OLS(g.yz, sm.add_constant(pd.concat([g[['dep_' + k]], Z], axis=1))).fit()
-            rows.append(dict(cohort=cname, territory=k, label=klab, domain=lab, group=grp,
-                             outcome='ancova_3y', n=len(g), beta=float(m.params['dep_' + k]),
-                             se=float(m.bse['dep_' + k]), p=float(m.pvalues['dep_' + k])))
-R = pd.DataFrame(rows); R['q'] = np.nan
-for (c_, t_), idx in R.groupby(['cohort', 'territory']).groups.items():
-    R.loc[idx, 'q'] = multipletests(R.loc[idx, 'p'], method='fdr_bh')[1]
-R.to_csv(f"{FROZEN}/family_fingerprint_striatum_ancova.csv", index=False)
-pd.set_option('display.width', 200)
-A = R[R.territory.isin(['anxa1_str', 'calb1_str'])].pivot_table(index='domain', columns=['cohort', 'territory'], values='beta')
-C = pd.DataFrame({c: A[(c, 'anxa1_str')] - A[(c, 'calb1_str')] for c in ['prodromal', 'PD']})
-print(C.round(3).sort_values('prodromal', ascending=False).to_string())
-print(f"{len(C)} assessments; across-domain r = {C.prodromal.corr(C.PD):.3f}; wrote family_fingerprint_striatum_ancova.csv")
+            rows.append(dict(cohort=cname, territory=k, label=klab, domain=lab,
+                             n=len(g), beta=float(m.params['dep_' + k])))
+pd.DataFrame(rows).to_csv(f"{FROZEN}/family_fingerprint_striatum_ancova.csv", index=False)

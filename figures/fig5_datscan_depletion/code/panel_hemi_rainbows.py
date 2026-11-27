@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 5 supplementary panel: hemisphere-aligned staging depletion heatmaps."""
+"""Supplementary Figure 5 panel: hemisphere-resolved staging depletion heatmaps.
+
+Run: python figures/fig5_datscan_depletion/code/panel_hemi_rainbows.py
+"""
 import json
 import numpy as np, pandas as pd
 import matplotlib.pyplot as plt

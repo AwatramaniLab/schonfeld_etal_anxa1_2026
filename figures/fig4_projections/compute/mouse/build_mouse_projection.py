@@ -60,9 +60,9 @@ def main():
 
     for tag, df in senders.items():
         sdf = df.loc[[x for x in df.index if not str(x).startswith("Gad2:")]]
-        proj, _ = tensor_factor_cp_projection(
+        proj = tensor_factor_cp_projection(
             sdf.to_numpy(np.float32), sender_genes, recv, recv_genes, LR, list(sdf.index),
-            min_lig_subtype_cv=CV_THRESHOLD, n_factors=N_FACTORS, seed=SEED, force_method="top3")
+            min_lig_subtype_cv=CV_THRESHOLD, n_factors=N_FACTORS, seed=SEED)
         pd.DataFrame(proj, index=list(sdf.index), columns=[f"bin_{i}" for i in bins.bin_id]
                      ).to_csv(d / f"allenFinal_bin_level_{tag}.tsv", sep="\t")
     bins.to_csv(d / "allenFinal_receiver_bins.csv", index=False)

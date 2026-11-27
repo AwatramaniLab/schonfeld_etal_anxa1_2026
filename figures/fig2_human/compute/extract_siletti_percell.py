@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Siletti per-cell metadata for Figure 2, Panel 9.
+"""Build Siletti per-cell metadata for the Figure 2 supplementary Siletti panel.
 
 Run: python extract_siletti_percell.py
 """
@@ -48,7 +48,3 @@ df = df.merge(uni, on="barcode", how="left").merge(gt, on="barcode", how="left")
 assert df["hmoe_family"].notna().all() and df["siletti_subtype"].notna().all(), "join gap"
 
 df.to_parquet(FROZEN / "siletti_percell.parquet", index=False)
-print(f"wrote siletti_percell.parquet: {df.shape[0]} cells x {df.shape[1]} cols "
-      f"({(FROZEN / 'siletti_percell.parquet').stat().st_size / 1024:.0f} KB)")
-print("  HMoE family:", df.hmoe_family.value_counts().to_dict())
-print("  GT subtypes:", df.siletti_subtype.nunique(), "| Novel_DA:", int((df.siletti_subtype == "Novel_DA").sum()))

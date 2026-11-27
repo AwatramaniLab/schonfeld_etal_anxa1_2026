@@ -19,9 +19,7 @@ MIN_CV = 0.3
 def liana_consensus():
     from liana.resource import select_resource
     lr = select_resource("consensus").rename(columns={"ligand": "ligand_gene", "receptor": "receptor_gene"})
-    lr["source"] = "liana_consensus"
-    lr = lr[["ligand_gene", "receptor_gene", "source"]].drop_duplicates()
-    return lr.drop_duplicates(subset=["ligand_gene", "receptor_gene"])
+    return lr[["ligand_gene", "receptor_gene"]].drop_duplicates()
 
 
 def log_cv(values):

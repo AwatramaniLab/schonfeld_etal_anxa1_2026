@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Recompute panel e's matrix from the h5ad and check the capture is not stale."""
+"""Compute the Figure 6d scDRS heatmap values from the DopaBase Human browser H5AD.
+
+Run: python figures/fig6_dopabase_human/compute/scdrs_heatmap.py --h5ad /path/to/browser.h5ad
+"""
 import argparse
 import os
 import numpy as np
@@ -45,7 +48,7 @@ def _star(f):
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Verify the DopaBase Human scDRS heatmap values."
+        description="Compute the DopaBase Human scDRS heatmap values."
     )
     parser.add_argument(
         "--h5ad",
@@ -70,7 +73,6 @@ def main():
     cfg = yaml.safe_load(args.config.read_text())
     display = {t["trait_id"]: t["display_name"] for t in cfg["scdrs"]["traits"]}
     obs = ad.read_h5ad(args.h5ad, backed="r").obs
-    print(f"config {args.config.name}: {len(display)} traits | h5ad {len(obs):,} cells")
 
     mask = obs["disease_status"].astype(str).isin(CONTROL_VALUES).to_numpy()
     labels = obs[GROUPING].astype(str).to_numpy()[mask]
@@ -86,7 +88,7 @@ def main():
     present = [t for t in display if f"scdrs_{t}_norm_score" in obs.columns]
     missing = [t for t in display if t not in present]
     if missing:
-        print(f"WARNING: config lists traits absent from the h5ad: {missing}")
+        raise SystemExit(f"traits absent from the h5ad: {missing}")
 
     zval = np.full((len(present), len(cats)), np.nan)
     pmat = np.ones((len(present), len(cats)))
@@ -120,16 +122,12 @@ def main():
     zval, pmat = zval[:, order], pmat[:, order]
     fdr = np.vstack([_bh_fdr(pmat[i]) for i in range(pmat.shape[0])])
 
-    print(f"\nEXPECT IN CAPTURE: "
-          f"{len(present)} traits x {len(cats)} subtypes, {int(mask.sum()):,} cells\n")
-
     w = max(len(display[t]) for t in present)
     print(" " * (w + 2) + " ".join(f"{c.split(':')[1][:9]:>10s}" for c in cats))
     for i, t in enumerate(present):
         row = " ".join(f"{zval[i, j]:+.2f}{_star(fdr[i, j])}".rjust(10)
                        for j in range(len(cats)))
         print(f"{display[t]:>{w}s}  {row}")
-    print("\nRows are in config order and columns are clustered within family.")
 
 
 if __name__ == "__main__":

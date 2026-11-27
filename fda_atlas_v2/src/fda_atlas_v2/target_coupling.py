@@ -1,4 +1,4 @@
-"""Donor-level target to leave-out scDRS coupling without cell pseudoreplication."""
+"""Donor-level coupling between target expression and leave-target-out scDRS scores."""
 
 from __future__ import annotations
 
@@ -25,87 +25,8 @@ METHOD_CIRCULARITY = {
         "target_removed",
         "target_not_in_gene_set",
         "target_not_scored_in_corrected_baseline",
-        "not_evaluated_target_aware_leaveout",
     },
-    "leave_ld_block_out": {"target_ld_block_removed", "ld_block_mapping_unavailable"},
-    "leave_chromosome_out": {"target_chromosome_removed"},
 }
-
-
-def unavailable_rhesus_coupling_rows(
-    selectivity: pd.DataFrame,
-    *,
-    release_id: str,
-) -> pd.DataFrame:
-    """Materialize explicit unavailable-rhesus coverage rows."""
-
-    required = {
-        "species", "trait_id", "population_id", "target_id", "eligible",
-        "gene_mapping_status", "within_da_status", "within_da_focal_n_cells",
-        "within_da_n_common_donors",
-    }
-    if missing := sorted(required - set(selectivity.columns)):
-        raise ValueError(f"rhesus coupling coverage lacks columns: {missing}")
-    source = selectivity[selectivity["species"].astype(str).eq("macaque")].copy()
-    rows = []
-    for row in source.itertuples(index=False):
-        donors = pd.to_numeric(row.within_da_n_common_donors, errors="coerce")
-        cells = pd.to_numeric(row.within_da_focal_n_cells, errors="coerce")
-        n_donors = int(donors) if np.isfinite(donors) else 0
-        expression_available = bool(row.eligible) and str(row.within_da_status) in {
-            "estimated", "insufficient_focal_detection",
-        }
-        study_counts = {"Allen HMBA": n_donors} if n_donors > 0 else {}
-        rows.append(
-            {
-                "release_id": release_id,
-                "species": "macaque",
-                "trait_id": str(row.trait_id),
-                "population_id": str(row.population_id),
-                "target_id": str(row.target_id),
-                "analysis_partition": "allen_hmba_rhesus_control",
-                "method": "leave_target_out",
-                "analysis_role": "primary",
-                "gene_mapping_status": str(row.gene_mapping_status),
-                "expression_mapping_available": expression_available,
-                "score_availability_status": "target_aware_leaveout_not_computed",
-                "is_primary_method": True,
-                "estimate": np.nan,
-                "standard_error": np.nan,
-                "ci_low": np.nan,
-                "ci_high": np.nan,
-                "p_value": np.nan,
-                "q_value": np.nan,
-                "n_donors": n_donors,
-                "n_cells": int(cells) if np.isfinite(cells) else 0,
-                "n_studies": len(study_counts),
-                "study_donor_counts_json": json.dumps(
-                    study_counts, separators=(",", ":"), sort_keys=True
-                ),
-                "n_strata": len(study_counts),
-                "residual_degrees_of_freedom": 0,
-                "analysis_strata": "Allen HMBA|Control|primary" if study_counts else "",
-                "positive_donor_fraction": np.nan,
-                "loo_estimate_min": np.nan,
-                "loo_estimate_max": np.nan,
-                "circularity_status": "not_evaluated_target_aware_leaveout",
-                "stability_status": "not_estimated_target_aware_leaveout",
-                "analysis_unit": (
-                    "Allen HMBA Macaca mulatta donor by HMoE population; target-aware coupling unavailable"
-                ),
-                "expression_representation": (
-                    "log2_cpm_from_raw_rhesus_donor_population_pseudobulk_prior_count_0.5"
-                ),
-                "score_representation": (
-                    "rhesus scDRS available, but per-target leaveout scores are not materialized"
-                ),
-                "status": "unavailable_score",
-                "affects_dual_selectivity_rank": False,
-            }
-        )
-    result = pd.DataFrame(rows)
-    validate_target_coupling_semantics(result)
-    return result
 
 
 def validate_selectivity_primary_coverage(
@@ -371,7 +292,7 @@ def estimate_target_trait_coupling(
 
 
 def validate_target_coupling_semantics(frame: pd.DataFrame) -> None:
-    """Validate leakage controls, donor inference, FDR, and rank inertness."""
+    """Validate leave-out status, donor support, and FDR fields."""
 
     if frame.empty:
         raise ValueError("target_trait_coupling cannot be empty")
@@ -399,8 +320,8 @@ def validate_target_coupling_semantics(frame: pd.DataFrame) -> None:
         or (numeric["estimate"] > numeric["ci_high"]).any()
     ):
         raise ValueError("estimated target coupling invariants fail")
-    if not set(frame["analysis_role"].astype(str)).issubset({"primary", "sensitivity"}):
-        raise ValueError("target coupling analysis role must be primary or sensitivity")
+    if not set(frame["analysis_role"].astype(str)).issubset({"primary"}):
+        raise ValueError("target coupling analysis role must be primary")
     for row in frame[["n_donors", "n_studies", "study_donor_counts_json"]].itertuples(
         index=False
     ):
@@ -453,14 +374,7 @@ def validate_target_coupling_semantics(frame: pd.DataFrame) -> None:
     if not primary_counts.eq(1).all():
         raise ValueError("each target-trait-population requires exactly one primary coupling method")
     primary = frame["is_primary_method"].astype(bool)
-    primary_score_unavailable = frame.loc[primary, "status"].eq("unavailable_score")
-    allowed_explicit_rhesus = (
-        frame.loc[primary, "species"].astype(str).eq("macaque")
-        & frame.loc[primary, "circularity_status"].astype(str).eq(
-            "not_evaluated_target_aware_leaveout"
-        )
-    )
-    if (primary_score_unavailable & ~allowed_explicit_rhesus).any():
+    if frame.loc[primary, "status"].eq("unavailable_score").any():
         raise ValueError("an unavailable coupling score cannot be the primary method")
     if frame["affects_dual_selectivity_rank"].astype(bool).any():
         raise ValueError("target-trait coupling cannot alter dual-selectivity rank")

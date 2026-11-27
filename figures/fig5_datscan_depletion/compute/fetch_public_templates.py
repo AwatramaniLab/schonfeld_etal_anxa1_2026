@@ -10,7 +10,6 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-import nibabel as nib
 from nilearn import image
 
 TEMPLATEFLOW = "https://templateflow.s3.amazonaws.com/tpl-MNI152NLin6Asym"
@@ -62,7 +61,6 @@ def fetch(url, path):
     found = md5(path)
     if found != expected:
         raise RuntimeError(f"Checksum mismatch for {path.name}: expected {expected}, got {found}")
-    print(f"  {path.name} {found}")
     return path
 
 
@@ -74,12 +72,9 @@ if not osgk.is_file() or md5(osgk) != CHECKSUMS[osgk.name]:
     with urllib.request.urlopen(urllib.request.Request(NEUROVAULT_API, headers=HEADERS), timeout=300) as handle:
         source = json.load(handle)["file"].replace("http://", "https://")
     fetch(source, osgk)
-else:
-    print(f"  {osgk.name} {md5(osgk)}")
 
 fpcit_raw = fetch(FPCIT_URL, SPATIAL / "fpcit_template_mni.nii")
 fetch(HMBA_URL, FROZEN / "annotations_compressed_700.nii.gz")
 
 grid = SPATIAL / "fpcit_fsl_grid.nii.gz"
 image.resample_to_img(str(fpcit_raw), str(fsl_2mm), interpolation="continuous").to_filename(grid)
-print(f"  {grid.name} {nib.load(grid).shape}")

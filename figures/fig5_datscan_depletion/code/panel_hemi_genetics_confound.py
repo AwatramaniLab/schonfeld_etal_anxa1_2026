@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 5 supplementary panel: hemisphere-aligned genetic-stratum comparison."""
+"""Supplementary Figure 5 panel: hemisphere-resolved genetic-group comparisons.
+
+Run: python figures/fig5_datscan_depletion/code/panel_hemi_genetics_confound.py
+"""
 import json
 import numpy as np, pandas as pd
 import matplotlib.pyplot as plt

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Fig 4 Panel G (supp) - Macaque (Allen HMBA) projection: 3 driver groups x CaH/CaB/CaT/PuR/PuC/PuPV/NAC, cell-weighted family fractions -> centered +/-1 display."""
+"""Supplementary Figure 4b: macaque (Allen HMBA) communication-affinity heatmap.
+
+Run: python figures/fig4_projections/code/panel_G_macaque.py
+"""
 import sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
 sys.path.insert(0, str(HERE))
-import figio                                              # noqa: E402
-from heatmap import plot_grouped_broad_heatmap, GROUP_COLORS, panel_fig  # noqa: E402
-from fig4_common import load_panel, SIG_NOTE, OUT         # noqa: E402
+import figio
+from heatmap import plot_grouped_broad_heatmap, GROUP_COLORS, panel_fig
+from fig4_common import load_panel, SIG_NOTE, OUT
 
 
 def main():

@@ -1,4 +1,4 @@
-"""Display matrix, super-bin group masses, and dorsolateral-ventromedial centres of mass for one mouse sender dataset."""
+"""Display matrix, super-bin group masses, and caudoputamen centres of mass for one mouse sender dataset."""
 import anndata as ad
 import numpy as np
 import pandas as pd

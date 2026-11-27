@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the DA/non-DA cell partition table."""
+"""Build the DA/non-DA cell partition table.
+
+Run:  python scripts/build_cell_partition_audit.py
+"""
 
 from __future__ import annotations
 

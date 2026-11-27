@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
-import figio                                   # noqa: E402
+import figio
 
 PANELS = HERE.parent / "output" / "panels"
 OUT = HERE.parent / "output"

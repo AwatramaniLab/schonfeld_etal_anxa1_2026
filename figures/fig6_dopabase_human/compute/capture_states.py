@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Capture the Figure 6 panel states from a running DopaBase Human server."""
+"""Capture the Figure 6 panel states from a running DopaBase Human server.
+
+Run: python figures/fig6_dopabase_human/compute/capture_states.py
+"""
 import argparse
 import json
-import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -22,50 +24,14 @@ FOCAL_POPULATION = "Anxa1"
 EXPRESSION_SCALE = ("Imputed", "ALRA (Imputed)")
 GENE_COLORSCALE_PREFS = ("Cool-warm", "coolwarm", "RdBu_r")
 
-GEOMETRY = """
-() => {
-  const hits = [];
-  const push = (kind, el, text) => {
-    const r = el.getBoundingClientRect();
-    if (r.width < 40 || r.height < 20) return;
-    hits.push({kind, text: (text||'').slice(0,80), x: Math.round(r.x), y: Math.round(r.y),
-               w: Math.round(r.width), h: Math.round(r.height)});
-  };
-  const walk = (root) => {
-    for (const el of root.querySelectorAll('*')) {
-      const cl = el.classList;
-      if (!cl) continue;
-      if (cl.contains('js-plotly-plot')) push('plotly', el);
-      else if (cl.contains('fda-rd-chips')) push('tier_chips', el, el.innerText);
-      else if (cl.contains('tabulator')) push('tabulator', el);
-      else if (cl.contains('fda-rd-hero')) push('hero', el, el.innerText);
-      if (el.shadowRoot) walk(el.shadowRoot);
-    }
-  };
-  walk(document);
-  return hits;
-}
-"""
-
-CHIPS = """
-() => { const o=[]; const w=(r)=>{ for(const e of r.querySelectorAll('.fda-rd-chips')) o.push(e.innerText.trim());
-  for(const e of r.querySelectorAll('*')) if(e.shadowRoot) w(e.shadowRoot); }; w(document); return o; }
-"""
-
 MENU_ITEMS = """
 () => { const o=[]; const w=(r)=>{ for(const e of r.querySelectorAll('.bk-menu > *')){const t=(e.innerText||'').trim(); if(t) o.push(t);}
   for(const e of r.querySelectorAll('*')) if(e.shadowRoot) w(e.shadowRoot); }; w(document); return o; }
 """
 
-SELECTS = """
-() => { const o=[]; const w=(r)=>{ for(const s of r.querySelectorAll('select'))
-  o.push({value: s.value, options: [...s.options].map(x=>x.text)});
-  for(const e of r.querySelectorAll('*')) if(e.shadowRoot) w(e.shadowRoot); }; w(document); return o; }
-"""
-
 
 def assert_not_blank(path, min_ink=0.005, bands=8):
-    """Fail loudly if any horizontal band of a capture came back empty."""
+    """Raise if any horizontal band of a capture is blank."""
     import numpy as np
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = None
@@ -83,23 +49,19 @@ class Session:
     def __init__(self, pg):
         self.pg = pg
         self.manifest = {"viewport": VIEWPORT, "device_scale_factor": DSF,
-                         "focal_population": FOCAL_POPULATION, "states": {}}
+                         "focal_population": FOCAL_POPULATION}
 
     def _park_cursor(self):
-        """Park the pointer where it can do no harm."""
+        """Move the pointer to the top-left corner."""
         self.pg.mouse.move(4, 4)
 
-    def shot(self, name, note=""):
+    def shot(self, name):
         self._park_cursor()
         self.pg.wait_for_timeout(700)
         p = FROZEN / f"{name}.png"
         self.pg.screenshot(path=str(p))
         assert_not_blank(p)
-        geo = self.pg.evaluate(GEOMETRY)
-        self.manifest["states"][name] = {"note": note, "geometry": geo}
-        print(f"  -> {name}.png ({p.stat().st_size/1024/1024:.1f} MB, {len(geo)} regions)")
         self._park_cursor()
-        return geo
 
     def tab(self, text, settle=SETTLE_TAB):
         self.pg.locator("div.bk-tab", has_text=text).first.click()
@@ -125,7 +87,6 @@ class Session:
                 return True
             except Exception:                        # noqa: BLE001
                 continue
-        print(f"   reveal({text!r}): no visible match, leaving scroll position")
         return False
 
     def to_top(self):
@@ -163,26 +124,11 @@ class Session:
         return None
 
     def set_expression_scale(self, label):
-        got = self._select_by_options(label, must_contain=("Raw", "Normalized"))
-        print(f"   expression scale -> {got}")
-        return got
+        return self._select_by_options(label, must_contain=("Raw", "Normalized"))
 
     def set_gene_colorscale(self, prefs):
-        """The gene colorscale select only exists once Color-by is Gene, so this must run AFTER the drug/gene search has switched the map into gene mode."""
-        sels = self.pg.locator("select")
-        avail = []
-        for i in range(sels.count()):
-            s = sels.nth(i)
-            try:
-                if s.is_visible():
-                    avail.append(s.locator("option").all_text_contents())
-            except Exception:                        # noqa: BLE001
-                pass
-        flat = {o for lst in avail for o in lst}
-        print(f"   colorscale candidates present: {sorted(flat & set(prefs)) or 'NONE'}")
-        got = self._select_by_options(list(prefs))
-        print(f"   gene colorscale -> {got}")
-        return got
+        """Choose the first available gene colorscale."""
+        return self._select_by_options(list(prefs))
 
     def set_focal_population(self, name):
         """Pick the focal population by finding the VISIBLE <select> that offers it."""
@@ -199,12 +145,11 @@ class Session:
                 s.scroll_into_view_if_needed()
                 s.select_option(label=name)
                 self.pg.wait_for_timeout(SETTLE_VIEW)
-                print(f"   focal population -> {name}")
                 return
         raise RuntimeError(f"no visible <select> offering {name!r}")
 
     def omni(self, query, want_prefix):
-        """Type into the unified 'gene or drug…' search and pick the option whose text starts with want_prefix ('DRUG' or 'GENE')."""
+        """Search the gene-or-drug box and pick the first option starting with want_prefix."""
         box = self.pg.locator("input[placeholder='gene or drug…']").first
         box.scroll_into_view_if_needed()
         box.click()
@@ -226,13 +171,7 @@ class Session:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://127.0.0.1:5012/app")
-    ap.add_argument("--only", default="",
-                    help="comma-separated section letters (e.g. 'C'); default all")
     args = ap.parse_args()
-    wanted = {s.strip().upper() for s in args.only.split(",") if s.strip()}
-
-    def want(letter):
-        return not wanted or letter in wanted
 
     with sync_playwright() as p:
         b = p.chromium.launch()
@@ -243,7 +182,6 @@ def main():
         )
         pg = ctx.new_page()
         s = Session(pg)
-        t0 = time.time()
         pg.goto(args.url, wait_until="networkidle", timeout=180_000)
         pg.wait_for_timeout(SETTLE_PAGE)
         pg.evaluate(
@@ -251,74 +189,32 @@ def main():
             "document.querySelectorAll('.tour-pop,.tour-ring').forEach(e=>e.remove());}"
         )
         pg.wait_for_timeout(500)
-        print(f"loaded in {time.time()-t0:.0f}s\n")
 
-        if want("A"):
-            print("[A] 3D UMAP, HMoE subtype")
-            s.shot("A_umap_hmoe", "landing; colour=Subtype, source=HMoE; 22,871 cells")
+        s.shot("A_umap_hmoe")
 
-        if want("B"):
-            print("[B] FDA Drug Target Atlas")
-            s.tab("FDA Drug Target Atlas")
-            s.set_focal_population(FOCAL_POPULATION)
-            chips = pg.evaluate(CHIPS)
-            s.manifest["tier_chips"] = chips
-            print("   chips:", chips)
+        s.tab("FDA Drug Target Atlas")
+        s.set_focal_population(FOCAL_POPULATION)
+        s.reveal("STEP 1")
+        s.reveal("Disease liability across dopamine subtypes")
+        s.reveal("FDA-drug targets ranked by selectivity")
+        s.shot("B3_fda_step3")
 
-            s.reveal("STEP 1")
-            s.shot("B1_fda_step1", "Step 1: disease / species / resolution")
-            s.reveal("Disease liability across dopamine subtypes")
-            s.shot("B2_fda_step2", f"Step 2: risk forest across families, focal={FOCAL_POPULATION}")
-            s.reveal("FDA-drug targets ranked by selectivity")
-            s.shot("B3_fda_step3", "Step 3: two-axis landscape + ranked drug table")
+        s.to_top()
+        s.tab("Disease Risk (scDRS)", settle=18_000)
+        s.button("Heatmap", settle=14_000)
+        s.reveal("scDRS trait")
+        s.shot("C_scdrs_heatmap")
 
-        if want("C"):
-            print("[C] scDRS heatmap")
-            s.to_top()
-            s.tab("Disease Risk (scDRS)", settle=18_000)
-            s.button("Heatmap", settle=14_000)
-            s.reveal("scDRS trait")
-            s.shot("C_scdrs_heatmap",
-                   "11 traits x 16 HMoE subtypes, control donors, per-trait z, BH-FDR stars")
-
-        if want("D"):
-            print("[D] ethosuximide -> CACNA1G")
-            s.to_top()
-            s.tab("FDA Drug Target Atlas")
-            s.manifest["expression_scale"] = s.set_expression_scale(EXPRESSION_SCALE)
-            picked = s.omni("ethosux", "DRUG")
-            print(f"   picked: {picked}")
-            s.manifest["drug_option"] = picked
-            s.manifest["gene_colorscale"] = s.set_gene_colorscale(GENE_COLORSCALE_PREFS)
-            s.to_top()
-            s.shot("D1_drug_umap", f"3D atlas recoloured by the target of {picked}")
-            s.reveal("Ethosuximide")
-            s.shot("D2_drug_dossier", "drug dossier: mechanism, indication, CNS")
-
-        if want("E"):
-            print("[E] CACNA1G target dossier")
-            s.to_top()
-            picked = s.omni("CACNA1G", "GENE")
-            print(f"   picked: {picked}")
-            s.reveal("CACNA1G")
-            s.shot("E1_cacna1g_hero", "CACNA1G dossier: hero + selectivity tiles")
-            for i, anchor in enumerate(("Cross-species", "Brain-wide", "Approved"), start=2):
-                try:
-                    s.reveal(anchor)
-                    s.shot(f"E{i}_cacna1g_{anchor.split()[0].lower()}", f"dossier section: {anchor}")
-                except Exception as e:
-                    print(f"   section {anchor!r} not found: {str(e)[:90]}")
+        s.to_top()
+        s.tab("FDA Drug Target Atlas")
+        s.manifest["expression_scale"] = s.set_expression_scale(EXPRESSION_SCALE)
+        s.manifest["drug_option"] = s.omni("ethosux", "DRUG")
+        s.manifest["gene_colorscale"] = s.set_gene_colorscale(GENE_COLORSCALE_PREFS)
+        s.to_top()
+        s.shot("D1_drug_umap")
 
         mpath = FROZEN / "capture_manifest.json"
-        out = s.manifest
-        if wanted and mpath.exists():
-            out = json.loads(mpath.read_text())
-            out.update({k: v for k, v in s.manifest.items() if k != "states"})
-            out.setdefault("states", {}).update(s.manifest["states"])
-        mpath.write_text(json.dumps(out, indent=1))
-        print(f"\nwrote frozen/capture_manifest.json "
-              f"({'merged ' + ','.join(sorted(wanted)) if wanted else 'full'}) "
-              f"| total {time.time()-t0:.0f}s")
+        mpath.write_text(json.dumps(s.manifest, indent=1))
         b.close()
 
 

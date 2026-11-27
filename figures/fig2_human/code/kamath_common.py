@@ -1,4 +1,7 @@
-"""Shared palettes and helpers for the Figure 2 (human) panels."""
+"""Shared palettes and helpers for the Figure 2 (human) panels.
+
+Run: imported by the panel scripts in this directory
+"""
 
 FAMILY_COLORS = {"Sox6": "#0173B2", "Calb1": "#DE8F05", "Gad2": "#2ca02c"}
 FAMILY_ORDER = ["Sox6", "Calb1", "Gad2"]

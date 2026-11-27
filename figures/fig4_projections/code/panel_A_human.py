@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Figure 4 panel A: human (Allen HMBA-BG) broad-region projection enrichment by driver group."""
+"""Figure 4d: human (Allen HMBA-BG) communication-affinity heatmap.
+
+Run: python figures/fig4_projections/code/panel_A_human.py
+"""
 import sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
 sys.path.insert(0, str(HERE))
-import figio                                              # noqa: E402
-from heatmap import plot_grouped_broad_heatmap, GROUP_COLORS, panel_fig  # noqa: E402
-from fig4_common import load_panel, SIG_NOTE, OUT         # noqa: E402
+import figio
+from heatmap import plot_grouped_broad_heatmap, GROUP_COLORS, panel_fig
+from fig4_common import load_panel, SIG_NOTE, OUT
 
 
 def main():

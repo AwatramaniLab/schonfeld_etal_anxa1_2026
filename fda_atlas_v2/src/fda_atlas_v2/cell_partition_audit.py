@@ -1,4 +1,4 @@
-"""Streaming summaries that prove DA, non-DA, and ambiguous cell partitions."""
+"""Streaming counts of DA, non-DA, and ambiguous cell partitions."""
 
 from __future__ import annotations
 

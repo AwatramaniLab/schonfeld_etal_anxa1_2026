@@ -25,7 +25,7 @@ TRAIT_DISEASE_IDS = {
 
 
 def require_disease_id(trait_id: str) -> str:
-    """Ontology id for a trait, or a loud failure if it was never curated."""
+    """Return the ontology ID for a trait."""
     value = TRAIT_DISEASE_IDS.get(trait_id)
     if value is None:
         raise KeyError(

@@ -28,4 +28,4 @@ leaf_family = np.array([bc.infer_family_from_subtype(s) for s in bundle["leaves"
 P2 = np.column_stack([P_sub[:, leaf_family == fam].sum(axis=1) for fam in bc.EVAL_FAMILIES]).astype(np.float64)
 P2 = (P2 / np.maximum(P2.sum(axis=1, keepdims=True), 1e-12)).astype(np.float32)
 
-bc.write_results("hmoe.csv", [{"Method": "HMoE (raw)", **bc.family_metrics(y_h[test], P2[test])}])
+bc.write_results("hmoe.csv", [{"Method": "HMoE", **bc.family_metrics(y_h[test], P2[test])}])

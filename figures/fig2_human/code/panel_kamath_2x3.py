@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 - Kamath 2x3: subtype identity + Anxa1 marker feature plots (all DA cells)."""
+"""Figure 2 - Kamath 2x3: subtype identity + Anxa1 marker feature plots (all DA cells).
+
+Run: python panel_kamath_2x3.py
+"""
 import sys
 from pathlib import Path
 
@@ -133,7 +136,6 @@ def main():
     fig.suptitle(f"Kamath et al. 2022 – HMoE on human DA neurons (all DA cells, n={n:,})",
                  fontweight="bold", fontsize=15, y=0.985)
     figio.save_panel(fig, OUT / "kamath_2x3_all")
-    print(f"  -> kamath_2x3_all  ({n:,} cells)")
 
 
 if __name__ == "__main__":

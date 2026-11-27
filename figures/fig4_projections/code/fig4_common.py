@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared helpers for the Figure 4 display panels."""
+"""Shared paths and loaders for the Figure 4 display panels."""
 from pathlib import Path
 import pandas as pd
 

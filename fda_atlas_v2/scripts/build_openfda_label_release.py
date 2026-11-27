@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Stream matched openFDA JSONL into normalized, drug-grain release tables."""
+"""Stream matched openFDA JSONL into normalized, drug-grain release tables.
+
+Run:  python scripts/build_openfda_label_release.py
+"""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Freeze the two active Figure 5 genetic-stratum panels from PPMI tables.
+"""Freeze the prodromal genetic-group panel and the sequential genetic-group contrasts from PPMI tables.
 
-Run: ``PPMI_ROOT=/path/to/ppmi python freeze_fig5_genetics.py``
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_genetics.py
 """
 import os
 import sys
@@ -106,7 +106,6 @@ def freeze_driver(scans):
 
     pd.DataFrame(points).to_csv(FROZEN / "genetics_driver_points.csv", index=False)
     pd.DataFrame(groups).to_csv(FROZEN / "genetics_driver_groups.csv", index=False)
-    print(f"froze genetics driver: {len(points)} participant-level display points")
 
 
 def load_contrast_data(scans):
@@ -293,23 +292,9 @@ def freeze_contrasts(scans):
     pd.DataFrame(headers).to_csv(
         FROZEN / "genetics_contrasts_headers.csv", index=False
     )
-    print(f"froze genetic-stratum contrasts: {len(rows)} model estimates")
 
 
 if __name__ == "__main__":
     scan_table = load_scan_table()
     freeze_driver(scan_table)
     freeze_contrasts(scan_table)
-    sys.path.insert(0, str(HERE.parents[2] / "common"))
-    import freeze_provenance as provenance
-
-    provenance.stamp(
-        FROZEN,
-        "fig5_genetics",
-        [
-            PPMI / "derived/ppmi_scan_datscan.parquet",
-            PPMI / "derived/datscan_recon_cohort.csv",
-            PPMI / "derived/datscan_backbone.parquet",
-            PPMI / "study_info/LEDD_Concomitant_Medication_Log_13Jul2026.csv",
-        ],
-    )

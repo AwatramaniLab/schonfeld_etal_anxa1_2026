@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Fig 5 panel - striatal % dopamine loss vs each group's projection enrichment (bilateral)."""
+"""Figure 5 panel: striatal % dopamine loss against each group's projection enrichment.
+
+Run: python figures/fig5_datscan_depletion/code/panel_depletion_vs_enrichment.py
+"""
 import numpy as np
 import matplotlib.pyplot as plt
 from fig5_common import figio, FROZEN, PANELS, GORD, GLAB, FCOL

@@ -3,33 +3,17 @@ import pytest
 
 from fda_atlas_v2.registries import (
     build_population_registry,
-    collapse_gene_set_duplicate_weights,
-    build_gene_set_duplicate_audit,
     build_trait_registry,
     parse_scdrs_gene_set,
 )
 
 
-def test_gene_set_parser_preserves_source_entries_and_audits_scdrs_duplicates(tmp_path):
+def test_gene_set_parser_preserves_source_entries(tmp_path):
     path = tmp_path / "pd.gs"
     path.write_text("TRAIT\tGENESET\npd\tSNCA:8.0,LRRK2:7.0\n")
     assert parse_scdrs_gene_set(path, "pd") == [("SNCA", 8.0), ("LRRK2", 7.0)]
     path.write_text("TRAIT\tGENESET\npd\tSNCA:8.0,SNCA:7.0\n")
     assert parse_scdrs_gene_set(path, "pd") == [("SNCA", 8.0), ("SNCA", 7.0)]
-    audit = build_gene_set_duplicate_audit("r", {"pd": path})
-    assert audit.loc[0, "scdrs_effective_weight"] == 7.0
-    assert audit.loc[0, "weights_disagree"]
-
-
-def test_duplicate_sensitivity_uses_mean_without_changing_unique_genes():
-    corrected, changes = collapse_gene_set_duplicate_weights(
-        [("A", 4.0), ("B", 2.0), ("A", 2.0)]
-    )
-    assert corrected == [("A", 3.0), ("B", 2.0)]
-    assert changes.loc[0, "gene"] == "A"
-    assert changes.loc[0, "original_last_occurrence_weight"] == 2.0
-    assert changes.loc[0, "corrected_mean_weight"] == 3.0
-    assert changes.loc[0, "relative_weight_change"] == 0.5
 
 
 def test_trait_registry_requires_all_frozen_traits(tmp_path):

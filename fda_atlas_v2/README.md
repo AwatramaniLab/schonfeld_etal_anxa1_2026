@@ -31,9 +31,8 @@ within-DA and brain-wide target selectivity.
 | `scripts/build_hmba_rhesus_fda.py` | rhesus HMBA focal-DA evidence |
 | `scripts/build_cross_species_effects.py` | same-target, same-trait cross-species evidence |
 | `scripts/build_target_trait_coupling.py` | donor-level target to leave-out scDRS coupling evidence |
-| `scripts/rebuild_direct_target_selectivity.py` | 533-target selectivity tables |
+| `scripts/rebuild_direct_target_selectivity.py` | direct-target selectivity tables for human, mouse, and macaque |
 | `scripts/rebuild_within_da_rest.py` | within-DA selectivity axis, focal versus pooled rest of DA |
-| `scripts/recompute_brainwide_all_da_donors.py` | human brain-wide selectivity axis using all DA donors |
 | `scripts/rebuild_direct_target_downstream.py` | edge-dependent tables for the direct-target atlas |
 | `scripts/build_entity_search.py` | search index for genes, drugs, and products |
 | `scripts/build_data_dictionary.py` | machine-readable data dictionary |
@@ -51,7 +50,7 @@ Python package versions. From the repository root, run:
 make test
 ```
 
-The suite contains 29 test files and 145 tests. The tests use small synthetic
+The suite contains 28 test files and 131 tests. The tests use small synthetic
 fixtures and need no external data.
 
 ## Inputs and paths
@@ -79,4 +78,4 @@ python scripts/build_scdrs_population_effects.py --help
 
 The rhesus HMBA builder uses the HMoE API and model from `hmoe_annotate`. Its
 input matrix must contain raw nonnegative integer counts; the model computes
-its deep-gate SCT representation internally.
+its deep-gate Pearson-residual representation internally.

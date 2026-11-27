@@ -10,14 +10,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
-import figio                                   # noqa: E402
+import figio
 import plot_salmani_author_vs_hmoe_umap as S
 
 OUTDIR = S.OUTDIR
 
 
 def scatter_clean(ax, x, y, colors, order, lims, bg_a, fg_a):
-    """Parent draw_umap/draw_expr scatter WITHOUT the title/subtitle (clean panel)."""
+    """Scatter background then foreground cells on a square UMAP with axis arrows."""
     bg = ~order
     ax.scatter(x[bg], y[bg], s=S.PT, c=colors[bg], alpha=bg_a, linewidths=0, rasterized=True, zorder=1)
     ax.scatter(x[order], y[order], s=S.PT, c=colors[order], alpha=fg_a, linewidths=0, rasterized=True, zorder=2)
@@ -139,9 +139,6 @@ def main():
         cb.set_label("Anxa1  norm. log expr.", fontsize=9.5, fontweight="bold")
         cb.ax.tick_params(labelsize=8)
     figio.save_panel(panel(dF, lFf), OUTDIR / "salmani_panel_F_anxa1_expr")
-
-    print(f"\n  SNc callouts -> {snc_hi} (Tafa1), {snc_lo} (Vcan)   VTA callout -> {vta}")
-    print(f"wrote 5 panels -> {OUTDIR}")
 
 
 if __name__ == "__main__":

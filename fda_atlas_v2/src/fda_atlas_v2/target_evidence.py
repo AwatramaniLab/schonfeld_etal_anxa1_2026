@@ -12,7 +12,7 @@ from .contracts import validate_table
 
 
 def legacy_name_key(value: object) -> str:
-    """Reproduce the punctuation-insensitive key used by the prior evidence build."""
+    """Return a punctuation-insensitive substance name key."""
 
     text = html.unescape(str(value or ""))
     text = re.sub(r"<[^>]+>", " ", text)

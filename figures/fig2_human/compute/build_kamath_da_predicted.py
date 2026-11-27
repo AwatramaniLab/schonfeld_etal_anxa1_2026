@@ -39,13 +39,11 @@ for i in np.where(gad2_excluded)[0]:
     pred_subtype[i] = subtypes[int(p.argmax())]
     pred_family[i] = hm.infer_family(pred_subtype[i])
 
-sorted_probs = np.sort(P_sub, axis=1)
-uncertain = compute_prediction_uncertainty(P_sub, method="confidence_gmm")["uncertain_mask"]
+uncertain = compute_prediction_uncertainty(P_sub)["uncertain_mask"]
 
 ad.obs["pred_subtype"] = pred_subtype
 ad.obs["pred_family"] = pred_family
 ad.obs["confidence"] = np.max(P_sub, axis=1)
-ad.obs["pred_margin"] = sorted_probs[:, -1] - sorted_probs[:, -2]
 ad.obs["pred_confident"] = ~uncertain
 ad.obs["gad2_excluded"] = gad2_excluded
 ad.obsm["X_hmoe_P_sub"] = P_sub
@@ -54,5 +52,3 @@ ad.uns["hmoe_model"] = "v4_improved_unified"
 
 assert len(subtypes) == 18, len(subtypes)
 ad.write_h5ad(OUT)
-print(f"wrote {OUT.name}: {ad.n_obs} cells x {len(subtypes)} subtypes, "
-      f"{int((~uncertain).sum())} confident ({OUT.stat().st_size / 1024 ** 2:.0f} MB)")

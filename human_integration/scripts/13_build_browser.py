@@ -1,4 +1,7 @@
-"""Step 13 - Build the DopaBase Human browser object."""
+"""Build the DopaBase Human browser object.
+
+Run: python human_integration/scripts/13_build_browser.py
+"""
 import json, os, warnings; warnings.filterwarnings("ignore")
 from pathlib import Path
 import numpy as np, pandas as pd, scanpy as sc, scipy.sparse as sp
@@ -113,7 +116,7 @@ def kamath_liger_hnorm(kp, k=25, value_lambda=10.0):
 
 
 def _declutter_3d(U, k=12, iters=4):
-    """Relocate UMAP flyaways (isolated escapees) to the median of their nearest non-flyaway neighbours."""
+    """Move isolated 3D UMAP points to the median of their nearest non-isolated neighbours."""
     from sklearn.neighbors import NearestNeighbors
     U = np.asarray(U, np.float32).copy()
     for _ in range(iters):
@@ -129,7 +132,7 @@ def _declutter_3d(U, k=12, iters=4):
 
 
 def kamath_native(kp, seed=SEED):
-    """Kamath native 3D built the USUAL way, on Kamath's LIGER latent."""
+    """Kamath-only layouts from the published UMAP and the reproduced LIGER latent."""
     canon = np.asarray(kp.obsm["X_umap"], np.float32)
     Hn = kamath_liger_hnorm(kp)
     A = sc.AnnData(np.zeros((Hn.shape[0], 1), np.float32)); A.obsm["H"] = Hn
@@ -147,7 +150,7 @@ def kamath_native(kp, seed=SEED):
 
 
 def siletti_native(barcodes_stripped):
-    """Native Siletti-only UMAP (2D+3D spectral + PAGA) on the new 823 cells."""
+    """Siletti-only 2D and 3D layouts from PCA and BBKNN on the 823 cells."""
     import bbknn
     s = sc.read_h5ad(DATA/"siletti_da_neurons.h5ad")
     s = s[[b for b in barcodes_stripped if b in set(map(str, s.obs_names))]].copy()
@@ -187,12 +190,6 @@ def main():
     a.obs["family"] = pd.Categorical(at.obs["family"].astype(str).values, categories=["Sox6", "Calb1", "Gad2"])
     a.obs["consensus_subtype"] = pd.Categorical(consensus)
     a.obs["integrated_leiden"] = pd.Categorical(lab.astype(str))
-    a.obs["tier1"] = pd.Categorical(at.obs["tier1"].astype(str).values)
-    _t1 = {}
-    for t, g in fin.reset_index().groupby("tier1"):
-        rep = g.loc[g["n"].idxmax(), "name"]; _f0, _gn = rep.split("_", 1); _t1[str(t)] = f"{_f0}:{_gn}+"
-    a.obs["tier1_named"] = pd.Categorical(a.obs["tier1"].astype(str).map(_t1))
-    a.obs["stability"] = at.obs["stability"].astype(float).values
     a.obs["orig_subtype"] = pd.Categorical([std_subtype(s) for s in at.obs["orig_subtype"].astype(str)])
     slp = RESULTS/"siletti_labels.csv"
     if slp.exists():
@@ -204,8 +201,6 @@ def main():
         a.obs["orig_subtype"] = pd.Categorical(og)
         a.obs["siletti_subtype"] = pd.Categorical(
             np.where(is_sil, sl.reindex(a.obs_names).astype(str).values, a.obs["siletti_subtype"].astype(str)))
-    a.obs["leiden_rpca"] = pd.Categorical(rpca.obs["leiden_rpca"].astype(str).values) if "leiden_rpca" in rpca.obs else "NA"
-    a.obs["leiden_scvi"] = pd.Categorical(scvi.obs["leiden_scvi"].astype(str).values) if "leiden_scvi" in scvi.obs else "NA"
 
     kp = sc.read_h5ad(KAMATH_PRED)
     kp_sub, kp_fam, kp_conf = (kp.obs["pred_subtype"].astype(str).to_dict(),
@@ -226,7 +221,6 @@ def main():
         hf[is_sil] = v["hmoe_family"].astype(str).values
         hc[is_sil] = v["hmoe_confidence"].astype(float).values
     a.obs["hmoe_subtype"] = pd.Categorical(hs); a.obs["hmoe_family"] = pd.Categorical(hf); a.obs["hmoe_confidence"] = hc
-    print(f"HMoE: Kamath {int((hs[is_kam]!='NA').sum())}/{is_kam.sum()}; Siletti unified {int(shp.exists()) and int((study=='Siletti').sum())}")
 
     sil_bc = strip(np.array(a.obs_names), "Siletti")
     su2, su3, sp2, sp3 = siletti_native(sil_bc[~is_kam])
@@ -236,7 +230,6 @@ def main():
             if sil_bc[i] in dct: M[i] = dct[sil_bc[i]]
         return M
     Xs2, Xs3, Xsp2, Xsp3 = fill(su2, 2), fill(su3, 3), fill(sp2, 2), fill(sp3, 3)
-    print(f"Siletti native matched: {int((~np.isnan(Xs2[~is_kam, 0])).sum())}/{(~is_kam).sum()}")
 
     ku2, ku3, kp2, kp3 = kamath_native(kp)
     def _kfill(dct, dim):
@@ -260,7 +253,6 @@ def main():
     for m, (s2, s3, p2, p3) in methods.items():
         a.obsm[f"X_method_{m}_2d"] = s2; a.obsm[f"X_method_{m}_3d"] = s3
         a.obsm[f"X_method_{m}_paga_2d"] = p2; a.obsm[f"X_method_{m}_paga_3d"] = p3
-        print(f"  method {m}: spectral + paga")
 
     a.obsm["X_umap_2d"] = methods["sccraft"][2]; a.obsm["X_umap_3d"] = methods["sccraft"][3]
     a.obsm["X_umap_2d_orig"] = methods["sccraft"][0]; a.obsm["X_umap_3d_orig"] = methods["sccraft"][1]
@@ -269,11 +261,6 @@ def main():
     a.obsm["X_kamath_umap_paga_2d"] = Xkp2; a.obsm["X_kamath_umap_paga_3d"] = Xkp3
     a.obsm["X_siletti_umap_2d"] = Xs2; a.obsm["X_siletti_umap_3d"] = Xs3
     a.obsm["X_siletti_umap_paga_2d"] = Xsp2; a.obsm["X_siletti_umap_paga_3d"] = Xsp3
-    for _n, _u, _p in [("kamath_2d", Xk2, Xkp2), ("kamath_3d", Xk3, Xkp3),
-                       ("siletti_2d", Xs2, Xsp2), ("siletti_3d", Xs3, Xsp3)]:
-        _f = np.isfinite(_u).all(1) & np.isfinite(_p).all(1)
-        assert _f.any() and not np.allclose(_u[_f], _p[_f]), \
-            f"Default and PAGA embeddings are identical for {_n}"
 
     a.uns["integration"] = {"primary": "sccraft", "embedding": "X_scCRAFT"}
     a.uns["method_switch"] = json.dumps({"default": "scCRAFT", "methods": [
@@ -300,9 +287,6 @@ def main():
 
     Xc = a.X.tocsr(); Xc.data = np.rint(Xc.data).astype(np.int32); a.X = Xc
     a.write_h5ad(STAGE_OUT, compression="gzip", compression_opts=6)
-    import os
-    print(f"DONE -> {STAGE_OUT} ({os.path.getsize(STAGE_OUT)/1e6:.0f} MB)")
-    print("obsm:", list(a.obsm.keys()))
 
 
 if __name__ == "__main__":

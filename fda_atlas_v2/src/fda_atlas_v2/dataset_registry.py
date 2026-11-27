@@ -15,7 +15,7 @@ PRIMARY_RANK_ROLES = {
 
 
 def validate_dataset_registry_semantics(frame: pd.DataFrame) -> None:
-    """Fail closed on invented availability, counts, or rank-driving roles."""
+    """Validate availability, counts, and rank roles of source datasets."""
 
     if frame.empty:
         raise ValueError("dataset_registry cannot be empty")

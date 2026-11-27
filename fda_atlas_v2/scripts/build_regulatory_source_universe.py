@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the source-complete pinned Drugs@FDA and Purple Book denominator."""
+"""Build the source-complete pinned Drugs@FDA and Purple Book denominator.
+
+Run:  python scripts/build_regulatory_source_universe.py
+"""
 
 from __future__ import annotations
 

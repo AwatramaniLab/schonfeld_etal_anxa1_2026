@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 5 panel: enrichment-weighted % dopamine loss by staging for four projection groups."""
+"""Figure 5 panel: enrichment-weighted % dopamine loss by stage for four projection groups.
+
+Run: python figures/fig5_datscan_depletion/code/panel_staging_rainbow.py
+"""
 import json
 import numpy as np, pandas as pd
 import matplotlib.pyplot as plt

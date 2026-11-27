@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the Anxa1 putaminal weight field, the four subtype territory weight fields, and the per-volume Anxa1 territory and Anxa1-versus-rest putamen readouts.
+"""Write the Anxa1 putaminal weight field, the Anxa1, Sox6 and Calb1 territory weight fields, and the per-volume Anxa1 territory and non-Anxa1 putamen readouts.
 
 Run: PPMI_ROOT=/path/to/ppmi python compute/build_projection_weights_and_caches.py
 """
@@ -15,7 +15,7 @@ from nilearn import image
 from datscan_registration import ppmi_root, striatal_vois
 from projection_fields import build_hmba_projection_frame
 
-SUBTYPES = {"anxa1": "Anxa1", "sox6": "Sox6-all", "sox6r": "Sox6-rest", "calb1": "Calb1"}
+SUBTYPES = {"anxa1": "Anxa1", "sox6": "Sox6-all", "calb1": "Calb1"}
 
 PPMI = ppmi_root()
 SPATIAL = PPMI / "derived" / "datscan_spatial"
@@ -42,21 +42,17 @@ nib.save(
     weight_path,
 )
 anxa1_weight = nib.load(weight_path).get_fdata()
-print(f"anxa1_putaminal_weight_fsl.nii.gz {int((anxa1_weight > 0).sum())} voxels")
 for short, group in SUBTYPES.items():
     territory = np.clip(to_fsl(frame.centered_fields[group]), 0, None) * striatum
     nib.save(nib.Nifti1Image(territory.astype(np.float32), affine), SPATIAL / f"subtype_weight_{short}_fsl.nii.gz")
-    print(f"subtype_weight_{short}_fsl.nii.gz {int((territory > 0).sum())} voxels")
 
 x_mm = affine[0, 0] * np.arange(anxa1_weight.shape[0])[:, None, None] + affine[0, 3]
 weight_left = anxa1_weight * (x_mm > 0)
 weight_right = anxa1_weight * (x_mm < 0)
 mask_left, mask_right = weight_left > 0, weight_right > 0
 total_left, total_right = weight_left[mask_left].sum(), weight_right[mask_right].sum()
-anxa_putamen = putamen & (anxa1_weight > 0)
 rest_putamen = putamen & (anxa1_weight <= 0)
 REGIONS = {
-    "anxaput": {"L": anxa_putamen & (x_mm > 0), "R": anxa_putamen & (x_mm < 0)},
     "restput": {"L": rest_putamen & (x_mm > 0), "R": rest_putamen & (x_mm < 0)},
 }
 
@@ -92,7 +88,5 @@ for source, path, patno, month in sources():
 
 weighted = pd.DataFrame(weighted_rows)
 weighted.to_parquet(SPATIAL / "anxa1_putaminal_spatial.parquet", index=False)
-print(f"anxa1_putaminal_spatial.parquet {weighted.shape}")
 territory = pd.DataFrame(territory_rows)
 territory.to_parquet(SPATIAL / "anxa_vs_nonanxa_putamen.parquet", index=False)
-print(f"anxa_vs_nonanxa_putamen.parquet {territory.shape}")

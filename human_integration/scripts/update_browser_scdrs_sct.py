@@ -1,5 +1,8 @@
 #!/usr/bin/env python
-"""Insert the deployed pooled SCT scDRS scores into a DopaBase Human H5AD."""
+"""Insert the pooled SCT scDRS scores into a DopaBase Human H5AD.
+
+Run: python human_integration/scripts/update_browser_scdrs_sct.py --scores <parquet> --browser-h5ad <h5ad> --output-h5ad <h5ad>
+"""
 from __future__ import annotations
 
 import argparse
@@ -69,9 +72,6 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="replace an existing output only after a new copy verifies successfully",
     )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="validate inputs without copying or writing"
-    )
     return parser
 
 
@@ -112,7 +112,7 @@ def _validate_inputs(
     return scores, wanted, browser_index
 
 
-def _insert_scores(path: Path, scores: pd.DataFrame, wanted: list[str]) -> int:
+def _insert_scores(path: Path, scores: pd.DataFrame, wanted: list[str]) -> None:
     with h5py.File(path, "r+") as handle:
         obs = handle["obs"]
         existing = [key for key in obs.keys() if key.startswith("scdrs_")]
@@ -132,7 +132,6 @@ def _insert_scores(path: Path, scores: pd.DataFrame, wanted: list[str]) -> int:
         obs.attrs["column-order"] = np.asarray(
             order + wanted, dtype=h5py.string_dtype()
         )
-    return len(existing)
 
 
 def _verify(path: Path, scores: pd.DataFrame, wanted: list[str], index: pd.Index) -> None:
@@ -158,11 +157,6 @@ def main() -> None:
         raise ValueError("--output-h5ad must differ from --browser-h5ad")
 
     scores, wanted, browser_index = _validate_inputs(args.scores, source)
-    print(f"  browser: {source}")
-    print(f"  scores: {args.scores.resolve()} ({len(browser_index)} cells, {len(TRAITS)} traits)")
-    if args.dry_run:
-        print("  dry run: inputs valid; nothing written")
-        return
     if output.exists() and not args.overwrite:
         raise FileExistsError(f"output exists; pass --overwrite to replace it: {output}")
 
@@ -174,15 +168,14 @@ def main() -> None:
     temporary = Path(temporary_name)
     try:
         shutil.copy2(source, temporary)
-        removed = _insert_scores(temporary, scores, wanted)
+        _insert_scores(temporary, scores, wanted)
         _verify(temporary, scores, wanted, browser_index)
         temporary.replace(output)
     except Exception:
         temporary.unlink(missing_ok=True)
         raise
 
-    print(f"  removed {removed} prior scDRS columns and wrote {len(wanted)} float32 columns")
-    print(f"  verified {output}")
+    print(f"wrote {output}")
 
 
 if __name__ == "__main__":

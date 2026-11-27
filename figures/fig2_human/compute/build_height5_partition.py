@@ -36,5 +36,3 @@ for node_path in hp:
 out = {"height": PARTITION_HEIGHT, "hp_order": list(hp), "leaf_to_hp": leaf_to_hp}
 FROZEN.mkdir(parents=True, exist_ok=True)
 (FROZEN / "kamath_height5_partition.json").write_text(json.dumps(out, indent=2))
-print(f"wrote kamath_height5_partition.json: {len(leaf_to_hp)} leaves -> "
-      f"{len(set(leaf_to_hp.values()))} partitions (height {PARTITION_HEIGHT})")

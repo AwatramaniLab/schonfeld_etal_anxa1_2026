@@ -35,14 +35,13 @@ Set these paths before running the build:
 | `DOPABASE_GENESET_DIR` | scDRS directory containing one weighted `<trait>.gs` file for each of the 11 deployed traits. |
 
 Step `00_select_siletti_da.py` also needs network access to the pinned Census. The
-optional WHB identity crosswalk accepts `DOPABASE_CENSUS_CACHE`,
+WHB identity crosswalk accepts `DOPABASE_CENSUS_CACHE`,
 `DOPABASE_WHB_METADATA`, `DOPABASE_WHB_TAXONOMY`,
 `DOPABASE_SILETTI_BROAD_H5AD`, and `DOPABASE_SILETTI_REFERENCE_H5AD`; see
 `00d_siletti_whb_crosswalk.py` for the expected schemas. All generated files default to
-`human_integration/data`, `human_integration/results`, and
-`human_integration/figures`. For the root-level secondary integration and postprocessing
-scripts, `DOPABASE_DATA_DIR` and `DOPABASE_WORK_DIR` override the data and RPCA scratch
-locations.
+`human_integration/data` and `human_integration/results`. For the root-level secondary
+integration and postprocessing scripts, `DOPABASE_DATA_DIR` and `DOPABASE_WORK_DIR`
+override the data and RPCA scratch locations.
 
 ## Build order
 
@@ -50,7 +49,7 @@ Run from the repository root. The first command creates the local output and inp
 directories.
 
 ```bash
-mkdir -p human_integration/data human_integration/results human_integration/figures \
+mkdir -p human_integration/data human_integration/results \
   human_integration/inputs/{kamath,siletti,scdrs_gene_sets,scdrs_sct} \
   human_integration/work
 
@@ -85,7 +84,7 @@ python scripts/06_slim_browser.py \
   human_integration/data/human_da_browser_slim.h5ad
 ```
 
-The optional WHB identity crosswalk is:
+The WHB identity crosswalk and whole-brain DA exclusion registry are built by:
 
 ```bash
 python human_integration/scripts/00d_siletti_whb_crosswalk.py \
@@ -112,10 +111,9 @@ python human_integration/scripts/00d_siletti_whb_crosswalk.py \
 5. The HMoE wrapper evaluates all 823 raw-count cells in one call with the model in
    `hmoe_annotate/model/`. It writes barcode, subtype, family, and maximum leaf
    probability.
-6. Atlas finalization assigns family with GAD2 GMM then SOX6/CALB1 comparison, measures
-   stability across 30 seeded 80% subsamples, builds within-family Ward tiers, names
-   clusters using held-out Poisson-thinned counts, and computes the canonical PAGA-seeded
-   UMAP.
+6. Atlas finalization assigns family with GAD2 GMM then SOX6/CALB1 comparison, names
+   clusters using held-out binomially thinned counts, and computes the canonical
+   PAGA-seeded UMAP.
 7. Secondary scVI uses raw counts, 3,000 study-aware Seurat-v3 HVGs, `batch_key="study"`,
    and a 30-dimensional latent. RPCA exports the same 3,000-HVG raw matrix, then Seurat v5
    applies LogNormalize, 50 PCs, Kamath-reference `RPCAIntegration`, dimensions 1:30, and

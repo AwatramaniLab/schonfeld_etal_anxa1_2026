@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Annotate a dopaminergic snRNA/scRNA dataset with Gaertner DA subtypes."""
+"""Annotate a dopaminergic snRNA/scRNA dataset with Gaertner DA subtypes.
+
+Run: python hmoe_annotate/annotate.py input.h5ad -o annotated.h5ad
+"""
 
 from __future__ import annotations
 
@@ -163,8 +166,8 @@ def main() -> None:
     p.add_argument("-o", "--output", type=Path, required=True,
                    help="output .h5ad path")
     p.add_argument("--keep-gad2", action="store_true",
-                   help="keep Gad2:* labels instead of reassigning to best DA "
-                        "subtype (default matches Kamath; Siletti uses --keep-gad2)")
+                   help="keep Gad2:* labels instead of reassigning to the best "
+                        "Sox6 or Calb1 subtype")
     args = p.parse_args()
 
     if not args.input.exists():

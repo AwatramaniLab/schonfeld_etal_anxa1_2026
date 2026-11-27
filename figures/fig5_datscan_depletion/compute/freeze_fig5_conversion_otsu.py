@@ -1,9 +1,8 @@
 #!/usr/bin/env python
-"""Recompute main-figure panel C using an outcome-independent Otsu partition.
+"""Nested Cox likelihood-ratio tests for the Otsu-partitioned posterior putamen.
 
-Run: python freeze_fig5_conversion_otsu.py
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_conversion_otsu.py
 """
-import json
 import os
 import warnings
 from pathlib import Path
@@ -70,15 +69,6 @@ masks = {
     "postput_L": posterior & left,
     "postput_R": posterior & right,
 }
-geometry = {
-    "method": "two-class Otsu threshold over posterior-putamen ANXA1 weights",
-    "threshold": cut,
-    "posterior_putamen_voxels": int(posterior.sum()),
-    **{f"{name}_voxels": int(mask.sum()) for name, mask in masks.items()},
-}
-assert geometry["high_voxels"] == 319
-assert geometry["complement_voxels"] == 369
-print(json.dumps(geometry, indent=2), flush=True)
 
 surv = pd.read_parquet(PRIVATE / "cohort_phenoconversion.parquet")
 cache = PRIVATE / "postput_partition_otsu_sbr.parquet"
@@ -136,29 +126,11 @@ for label, high_col, complement_col in designs:
         "design": label,
         "n": int(len(x)),
         "events": int(x[E].sum()),
-        "rho": float(x.A.corr(x.B)),
-        "HR_high": float(np.exp(model_a.params[0])),
-        "HR_complement": float(np.exp(model_b.params[0])),
         "lr_fwd": float(lr_forward),
         "p_fwd": float(chi2.sf(lr_forward, 1)),
         "lr_rev": float(lr_reverse),
         "p_rev": float(chi2.sf(lr_reverse, 1)),
-        "beta_high_joint": float(model_ab.params[0]),
-        "beta_complement_joint": float(model_ab.params[1]),
     })
 
 result = pd.DataFrame(rows)
 result.to_csv(FROZEN / "partition_asymmetry_otsu.csv", index=False)
-with open(FROZEN / "postput_otsu_geometry.json", "w") as handle:
-    json.dump(geometry, handle, indent=2)
-meta = {
-    "n": int(len(d)),
-    "events": int(d[E].sum()),
-    "threshold": cut,
-    "high_voxels": int(high.sum()),
-    "complement_voxels": int(complement.sum()),
-}
-with open(FROZEN / "partition_asymmetry_otsu_meta.json", "w") as handle:
-    json.dump(meta, handle, indent=2)
-
-print(result.round(6).to_string(index=False))

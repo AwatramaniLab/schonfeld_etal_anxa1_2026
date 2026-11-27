@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
-from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -54,69 +52,6 @@ def parse_scdrs_gene_set(path: Path, expected_trait: str) -> list[tuple[str, flo
             raise ValueError(f"invalid gene-set token in {path}: {token}")
         records.append((gene, numeric))
     return records
-
-
-def build_gene_set_duplicate_audit(
-    release_id: str,
-    gene_set_paths: dict[str, Path],
-) -> pd.DataFrame:
-    rows = []
-    for trait, path in sorted(gene_set_paths.items()):
-        grouped = defaultdict(list)
-        for gene, weight in parse_scdrs_gene_set(path, trait):
-            grouped[gene].append(weight)
-        for gene, weights in sorted(grouped.items()):
-            if len(weights) < 2:
-                continue
-            rows.append(
-                {
-                    "release_id": release_id,
-                    "trait_id": trait,
-                    "gene": gene,
-                    "source_entry_count": len(weights),
-                    "source_weights_json": json.dumps(weights),
-                    "scdrs_effective_weight": weights[-1],
-                    "resolution_method": "last occurrence retained by scdrs.util.load_gs",
-                    "weights_disagree": len(set(weights)) > 1,
-                }
-            )
-    return pd.DataFrame(rows)
-
-
-def collapse_gene_set_duplicate_weights(
-    records: list[tuple[str, float]],
-) -> tuple[list[tuple[str, float]], pd.DataFrame]:
-    """Collapse duplicate gene symbols by an order-invariant arithmetic mean."""
-
-    grouped: dict[str, list[float]] = defaultdict(list)
-    order = []
-    for gene, weight in records:
-        if gene not in grouped:
-            order.append(gene)
-        grouped[gene].append(float(weight))
-    collapsed = [(gene, float(np.mean(grouped[gene]))) for gene in order]
-    changes = []
-    for gene in order:
-        weights = grouped[gene]
-        if len(weights) < 2:
-            continue
-        corrected = float(np.mean(weights))
-        changes.append(
-            {
-                "gene": gene,
-                "source_entry_count": len(weights),
-                "source_weights_json": json.dumps(weights),
-                "original_last_occurrence_weight": weights[-1],
-                "corrected_mean_weight": corrected,
-                "absolute_weight_change": abs(corrected - weights[-1]),
-                "relative_weight_change": (
-                    abs(corrected - weights[-1]) / abs(weights[-1])
-                    if weights[-1] != 0 else np.nan
-                ),
-                "correction_method": "arithmetic mean per duplicate gene symbol",
-            }
-        )
-    return collapsed, pd.DataFrame(changes)
 
 
 def build_trait_registry(

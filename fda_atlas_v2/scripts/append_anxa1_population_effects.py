@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append the merged Anxa1 focal population to the donor-aware scDRS effects.
+"""Append the Anxa1 and Sox6 non-Anxa1 focal populations to the donor-aware scDRS effects.
 
 Run:  python scripts/append_anxa1_population_effects.py
 """
@@ -62,8 +62,8 @@ def _member(kind, leaf, family):
 
 
 def merged_rows(species: str, species_config: dict, config: dict):
-    """Return (effects_rows, donor_rows) for the merged Anxa1 population."""
-    metadata, _ = B.load_metadata(species, species_config, "primary")
+    """Return effect and donor rows for the Anxa1 and Sox6 non-Anxa1 populations."""
+    metadata, _ = B.load_metadata(species, species_config)
     metadata = B.add_hierarchy(metadata)
     primary = species_config["primary_cohort"]
     filters = species_config["cohorts"][primary]
@@ -161,11 +161,11 @@ def main() -> None:
 
     manifest_path = RELEASE / "scdrs_population_effects_manifest.json"
     manifest = json.loads(manifest_path.read_text())
-    manifest.setdefault("anxa1_addendum", {})
-    manifest["anxa1_addendum"] = {
-        "leaves": list(ANXA1_LEAVES),
+    manifest["merged_populations"] = {
+        "anxa1_leaves": list(ANXA1_LEAVES),
+        "populations": ["Anxa1", "Sox6_nonAnxa"],
         "hierarchy_level": LEVEL,
-        "contrast": "Anxa1 vs pooled rest_DA (two-population relative_effect)",
+        "contrast": "focal population versus pooled rest_DA",
         "species": list(SPECIES),
         "rows_added": int(len(add_effects)),
         "script_sha256": sha256(Path(__file__).resolve()),

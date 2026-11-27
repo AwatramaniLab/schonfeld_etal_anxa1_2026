@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared grouped-projection heatmap renderer for Figure 4 (mouse/human/macaque/Kraft projection panels B, D, F, G and the human broad-region Panel A)."""
+"""Three-group communication-affinity heatmap renderer for Figure 4 and Supplementary Figure 4."""
 from __future__ import annotations
 import numpy as np
 import pandas as pd

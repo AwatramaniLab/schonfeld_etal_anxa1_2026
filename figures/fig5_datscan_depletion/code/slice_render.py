@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive-free anatomical-montage renderer for the three DaTscan depletion panels."""
+"""Anatomical montage renderer for the DaTscan depletion panels."""
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib import gridspec

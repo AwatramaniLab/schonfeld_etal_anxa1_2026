@@ -1,4 +1,4 @@
-"""Genome-wide donor-paired selectivity against the strongest population competitor."""
+"""Genome-wide donor-paired selectivity of a focal population against comparator populations."""
 
 from __future__ import annotations
 

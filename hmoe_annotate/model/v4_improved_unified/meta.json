@@ -190,7 +190,6 @@
     "Lef1",
     "Gad2:Syndig1"
   ],
-  "excluded_rationale": "Exclude Lef1 and Gad2:Syndig1 because they are non-midbrain DA populations without stable mouse-human correspondence.",
   "feature_signature": {
     "input_dim": 21604,
     "feature_names_hash": "9df1b3c2aab823e0a3b0d27ef351ef5207c3231cfce8360e9aeaf71709377fec",

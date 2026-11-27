@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from .contracts import TRAITS, validate_table
+from .contracts import validate_table
 from .ranking import compute_dual_selectivity_rank
 
 
@@ -25,104 +25,6 @@ def primary_gene_mapping_status(species: str) -> str:
     if species not in ORTHOLOG_GENE_COLUMNS:
         raise ValueError(f"unsupported atlas species: {species}")
     return f"reciprocal_one_to_one_{species}_ortholog"
-
-
-def combine_target_evidence_universe(
-    moiety_edges: pd.DataFrame,
-    substance_edges: pd.DataFrame,
-) -> pd.DataFrame:
-    required = {"target_id", "human_gene"}
-    frames = []
-    for label, source in (("moiety", moiety_edges), ("substance", substance_edges)):
-        if missing := sorted(required - set(source.columns)):
-            raise ValueError(f"{label} target evidence is missing columns: {missing}")
-        frame = source[["target_id", "human_gene"]].drop_duplicates().copy()
-        frame["evidence_grain"] = label
-        frames.append(frame)
-    combined = pd.concat(frames, ignore_index=True)
-    conflicts = combined.groupby("target_id")["human_gene"].nunique()
-    if (conflicts > 1).any():
-        raise ValueError("one target ID maps to multiple human gene symbols")
-    grains = (
-        combined.groupby(["target_id", "human_gene"], sort=True)["evidence_grain"]
-        .agg(lambda values: "|".join(sorted(set(values))))
-        .rename("target_evidence_grains")
-        .reset_index()
-    )
-    return grains.sort_values("target_id", kind="stable").reset_index(drop=True)
-
-
-def validate_axis_identity(
-    frame: pd.DataFrame,
-    *,
-    release_id: str,
-    species: str,
-    population_id: str,
-    axis_id: str,
-    dataset_id: str,
-) -> None:
-    """Require every genome-wide row to carry the expected immutable axis identity."""
-
-    expected = {
-        "release_id": release_id,
-        "species": species,
-        "focal_population_id": population_id,
-        "axis_id": axis_id,
-        "dataset_id": dataset_id,
-    }
-    if missing := sorted(set(expected) - set(frame.columns)):
-        raise ValueError(f"axis table is missing identity columns: {missing}")
-    for column, value in expected.items():
-        observed = set(frame[column].dropna().astype(str))
-        if observed != {str(value)} or frame[column].isna().any():
-            raise ValueError(
-                f"axis identity mismatch for {column}: expected {value}, observed {sorted(observed)}"
-            )
-
-
-def validate_selected_trait_populations(
-    candidates: pd.DataFrame, *, species: str
-) -> pd.DataFrame:
-    """Require one supported selected level and one leader per frozen trait."""
-
-    required = {
-        "trait_id", "hierarchy_level", "population_id",
-        "selected_resolution", "bridge_available", "default_leader",
-    }
-    if missing := sorted(required - set(candidates.columns)):
-        raise ValueError(f"{species} trait candidates are missing columns: {missing}")
-    for column in ("selected_resolution", "bridge_available"):
-        if not pd.api.types.is_bool_dtype(candidates[column]) or candidates[column].isna().any():
-            raise ValueError(f"{species} trait candidate {column} must be nonnull boolean")
-    selected_rows = candidates[
-        candidates["selected_resolution"].astype(bool)
-        & candidates["bridge_available"].astype(bool)
-    ][["trait_id", "hierarchy_level", "population_id", "default_leader"]].copy()
-    if selected_rows.duplicated().any():
-        raise ValueError(f"{species} selected trait-population rows are duplicated")
-    if not pd.api.types.is_bool_dtype(selected_rows["default_leader"]):
-        raise ValueError(f"{species} default_leader must be boolean")
-    selected = selected_rows.copy()
-    observed_traits = set(selected["trait_id"].astype(str))
-    if observed_traits != set(TRAITS):
-        raise ValueError(
-            f"{species} selected trait set differs: {sorted(observed_traits)}"
-        )
-    if (selected.groupby("trait_id")["hierarchy_level"].nunique() != 1).any():
-        raise ValueError(f"{species} must select exactly one hierarchy level per trait")
-    if (selected.groupby("trait_id")["default_leader"].sum() != 1).any():
-        raise ValueError(f"{species} must select exactly one default leader per trait")
-    if selected["population_id"].fillna("").astype(str).str.strip().eq("").any():
-        raise ValueError(f"{species} selected population ID is blank")
-    if not set(selected["hierarchy_level"].astype(str)).issubset(
-        {"family", "branch", "leaf"}
-    ):
-        raise ValueError(f"{species} selected hierarchy level is invalid")
-    return selected.sort_values(
-        ["trait_id", "default_leader", "population_id"],
-        ascending=[True, False, True],
-        kind="stable",
-    ).reset_index(drop=True)
 
 
 def build_target_gene_registry(

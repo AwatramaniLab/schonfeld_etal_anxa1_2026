@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Portable BrainSMASH test for spatial correspondence between NIfTI maps."""
+"""BrainSMASH spatial-null test of correspondence between a depletion map and projection fields.
+
+Run: python figures/fig5_datscan_depletion/compute/brainsmash_map_correspondence.py --target T.nii.gz --mask M.nii.gz --field NAME=FILE [--field ...] --output bilateral_variogram_smash.csv
+"""
 from __future__ import annotations
 
 import argparse
@@ -24,13 +27,6 @@ def arguments() -> argparse.Namespace:
         metavar="NAME=FILE",
         help="Fixed projection field; repeat for every field.",
     )
-    parser.add_argument(
-        "--target-labels",
-        type=float,
-        nargs="+",
-        help="Treat each listed value as a separate one-hot nominal target.",
-    )
-    parser.add_argument("--target-name", default="target")
     parser.add_argument("--n-surrogates", type=int, default=10_000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-jobs", type=int, default=1)
@@ -66,7 +62,6 @@ def main() -> None:
     common_mask = (mask_image.get_fdata() > 0) & np.isfinite(target)
 
     fields: dict[str, np.ndarray] = {}
-    field_paths: dict[str, Path] = {}
     for specification in args.field:
         name, filename = named_path(specification)
         if name in fields:
@@ -77,7 +72,6 @@ def main() -> None:
         values = field_image.get_fdata()
         common_mask &= np.isfinite(values)
         fields[name] = values
-        field_paths[name] = filename
 
     n_voxels = int(common_mask.sum())
     if n_voxels < 30:
@@ -91,71 +85,46 @@ def main() -> None:
     coordinates_mm = nib.affines.apply_affine(target_image.affine, ijk)
     distances = cdist(coordinates_mm, coordinates_mm).astype(np.float32)
 
-    if args.target_labels:
-        targets = [
-            (f"{args.target_name}_label_{label:g}", (target[common_mask] == label).astype(float))
-            for label in args.target_labels
-        ]
-    else:
-        targets = [(args.target_name, target[common_mask])]
+    target_vector = target[common_mask]
+    if np.ptp(target_vector) == 0:
+        raise ValueError("Target is constant in the common mask")
+    surrogates = Base(
+        x=target_vector,
+        D=distances,
+        resample=True,
+        deltas=np.arange(0.1, 1.0, 0.2),
+        n_jobs=args.n_jobs,
+        seed=args.seed,
+    )(args.n_surrogates)
+    if not np.isfinite(surrogates).all():
+        raise RuntimeError("BrainSMASH produced non-finite values")
 
     records: list[dict] = []
-    for target_index, (target_name, target_vector) in enumerate(targets):
-        if np.ptp(target_vector) == 0:
-            raise ValueError(f"Target {target_name} is constant in the common mask")
-        print(
-            f"[BrainSMASH] {target_name}: {n_voxels} voxels, "
-            f"{args.n_surrogates} surrogates",
-            flush=True,
+    for field_name, field_vector in field_vectors.items():
+        observed = float(spearmanr(field_vector, target_vector).statistic)
+        null = np.array(
+            [spearmanr(field_vector, surrogate).statistic for surrogate in surrogates],
+            dtype=float,
         )
-        surrogates = Base(
-            x=target_vector,
-            D=distances,
-            resample=True,
-            deltas=np.arange(0.1, 1.0, 0.2),
-            n_jobs=args.n_jobs,
-            seed=args.seed + target_index,
-        )(args.n_surrogates)
-        if not np.isfinite(surrogates).all():
-            raise RuntimeError(f"BrainSMASH produced non-finite values for {target_name}")
-        if args.target_labels and not np.allclose(
-            surrogates.sum(axis=1), target_vector.sum()
-        ):
-            raise RuntimeError(f"Surrogates did not preserve the size of {target_name}")
-
-        for field_name, field_vector in field_vectors.items():
-            observed = float(spearmanr(field_vector, target_vector).statistic)
-            null = np.array(
-                [spearmanr(field_vector, surrogate).statistic for surrogate in surrogates],
-                dtype=float,
-            )
-            p_smash = float(
-                (1 + np.sum(np.abs(null) >= abs(observed))) / (args.n_surrogates + 1)
-            )
-            records.append(
-                {
-                    "target": target_name,
-                    "group": field_name,
-                    "r_spearman": observed,
-                    "p_smash": p_smash,
-                    "null_mean": float(null.mean()),
-                    "null_sd": float(null.std(ddof=0)),
-                    "n_voxels": n_voxels,
-                    "n_surrogates": args.n_surrogates,
-                    "seed": args.seed + target_index,
-                    "target_file": str(args.target.resolve()),
-                    "mask_file": str(args.mask.resolve()),
-                    "projection_file": str(field_paths[field_name].resolve()),
-                }
-            )
-            print(f"  {field_name:16s} rho={observed:+.3f} p={p_smash:.4g}", flush=True)
+        p_smash = float(
+            (1 + np.sum(np.abs(null) >= abs(observed))) / (args.n_surrogates + 1)
+        )
+        records.append(
+            {
+                "group": field_name,
+                "r_spearman": observed,
+                "p_smash": p_smash,
+                "n_voxels": n_voxels,
+                "n_surrogates": args.n_surrogates,
+                "seed": args.seed,
+            }
+        )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(records[0]))
         writer.writeheader()
         writer.writerows(records)
-    print(f"[done] wrote {args.output}", flush=True)
 
 
 if __name__ == "__main__":

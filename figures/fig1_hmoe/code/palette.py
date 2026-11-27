@@ -1,4 +1,4 @@
-"""Subtype and family colors for the Figure 1 per-subtype benchmark panel (lrrk2 UMAP palette)."""
+"""Subtype and family colors for the Figure 1 per-subtype metric panel."""
 
 SUBTYPE_COLORS = {
     "Calb1:Ccdc192": "#1f77b4",

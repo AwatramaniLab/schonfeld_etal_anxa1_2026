@@ -1,9 +1,12 @@
-"""Shared figure I/O for the m2h reproducibility package."""
+"""Shared figure fonts and panel output."""
+import logging
 from pathlib import Path
 import warnings
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+logging.getLogger("fontTools").setLevel(logging.ERROR)
 
 
 def setup_fonts():

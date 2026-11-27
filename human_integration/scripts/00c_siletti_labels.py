@@ -1,4 +1,7 @@
-"""Step 00c - Recover Siletti DA-subtype labels for the 823 Siletti cells."""
+"""Recover Siletti DA-subtype labels for the 823 Siletti cells.
+
+Run: python human_integration/scripts/00c_siletti_labels.py
+"""
 import warnings; warnings.filterwarnings("ignore")
 import os
 from pathlib import Path
@@ -53,10 +56,6 @@ def main():
     out = pd.DataFrame({"siletti_subtype": lab, "match_corr": np.round(best_corr, 3)}, index=bc)
     out.index.name = "barcode"
     out.to_csv(RESULTS/"siletti_labels.csv")
-    print("Siletti label recovery (k=%d, corr>=%.2f):" % (K, THR))
-    print(out["siletti_subtype"].value_counts().to_string())
-    print(f"\nmatched {(lab != 'Novel_DA').sum()}/{len(lab)} to Siletti subtypes; "
-          f"{(lab == 'Novel_DA').sum()} Novel_DA -> results/siletti_labels.csv")
 
 
 if __name__ == "__main__":

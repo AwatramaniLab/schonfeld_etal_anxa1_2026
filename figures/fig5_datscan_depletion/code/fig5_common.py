@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared constants + paths for the Figure-5 drive-free render scripts."""
+"""Shared constants and paths for the Figure 5 panel scripts."""
 import sys
 from pathlib import Path
 

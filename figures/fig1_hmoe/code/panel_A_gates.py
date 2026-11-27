@@ -7,7 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
-import figio                                   # noqa: E402
+import figio
 from awatramani_lab.moe.v4.dendrogram import (plot_hmoe_final, default_dendrogram_config,
                                               FAMILY_PALETTE)
 
@@ -146,15 +146,9 @@ CONFIG["table"] = {
     ],
 }
 
-CONFIG["accuracy_colormap"] = {"vmin": 0.50, "vmax": 1.00, "cmap": "YlOrRd"}
-
-CONFIG["edge_weighting"]["weigh_by"]     = "mouse"
-CONFIG["edge_weighting"]["weigh_method"] = "cumulative"
-CONFIG["edge_weighting"]["scale"]        = "log"
-
 for ext in ("png", "pdf"):
     plot_hmoe_final(meta["tree"], results_v4, y_sub_test=y_sub,
-                    filename=f"{STEM}.{ext}", mode="soft", metric="cell_count",
+                    filename=f"{STEM}.{ext}", mode="soft",
                     dpi=600, config=CONFIG)
 Path(f"{STEM}.pdf").rename(f"{STEM}.ai")
 print(f"  wrote {STEM.name}.{{png,ai}}")

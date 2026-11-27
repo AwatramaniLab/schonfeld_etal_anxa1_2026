@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 - code-assembled preview montages."""
+"""Figure 2 - code-assembled preview montages.
+
+Run: python assemble_fig2.py
+"""
 import sys
 import matplotlib.pyplot as plt
 import matplotlib.image as mpimg
@@ -46,8 +49,7 @@ def main():
     gs = GridSpec(3, 2, figure=fig, hspace=0.12, wspace=0.05, height_ratios=[1.0, 1.0, 1.05])
     for k, (stem, cap) in enumerate(SUPP):
         show(fig.add_subplot(gs[k // 2, k % 2]), stem, cap)
-    show(fig.add_subplot(gs[2, :]), "kamath_gad2_exclusion",
-         "Gad2-routed nuclei are low-quality / degraded (off-manifold, DA program collapsed) -> excluded")
+    show(fig.add_subplot(gs[2, :]), "kamath_gad2_exclusion", "Gad2-routed nuclei excluded from analysis")
     figio.save_panel(fig, OUT / "fig2_supp", pad_inches=0.1)
 
 

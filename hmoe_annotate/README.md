@@ -24,8 +24,8 @@ single-nucleus datasets.
 - predominantly dopaminergic cells.
 
 Do not log-normalize, scale, or batch-correct `.X` before inference. The deep
-HMoE gates calculate SCT Pearson residuals internally from population-level
-statistics; run the complete query dataset in one call. Query genes are
+HMoE gates calculate analytic Pearson residuals internally from
+population-level statistics; run the complete query dataset in one call. Query genes are
 matched by symbol, with a limited ZNF-to-Zfp symbol fallback; unmatched genes
 are set to zero.
 
@@ -35,9 +35,10 @@ are set to zero.
 python hmoe_annotate/annotate.py input.h5ad -o annotated.h5ad
 ```
 
-By default, Gad2-family predictions are reassigned to the best dopaminergic
-leaf, as in the Kamath analysis. `--keep-gad2` retains Gad2 leaves, as in the
-823-cell Siletti analysis run by `human_integration/scripts/03_apply_hmoe.py`.
+By default, cells whose top prediction is a Gad2 leaf are flagged in
+`hmoe_gad2_reassigned` and relabeled to their highest-probability Sox6 or Calb1
+leaf. `--keep-gad2` retains Gad2 leaves, as in the 823-cell Siletti analysis
+run by `human_integration/scripts/03_apply_hmoe.py`.
 
 ## Output
 

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Rebuild the strict 533-target, no-branch selectivity release."""
+"""Build the direct FDA target selectivity table for human, mouse and macaque.
+
+Run:  python scripts/rebuild_direct_target_selectivity.py [--apply]
+"""
 
 from __future__ import annotations
 
@@ -30,16 +33,7 @@ from fda_atlas_v2.direct_target_universe import (  # noqa: E402
     build_direct_label_edges,
     direct_target_pairs,
 )
-from fda_atlas_v2.disk_pseudobulk import (  # noqa: E402
-    combine_disk_pseudobulk_partitions,
-    load_disk_pseudobulk_checkpoint,
-)
-from fda_atlas_v2.pseudobulk import (  # noqa: E402
-    DiskPseudobulkResult,
-    SparsePseudobulkResult,
-    load_sparse_pseudobulk_checkpoint,
-    save_sparse_pseudobulk_checkpoint,
-)
+from fda_atlas_v2.pseudobulk import SparsePseudobulkResult  # noqa: E402
 from fda_atlas_v2.selectivity_pipeline import (  # noqa: E402
     chunked_strongest_competitor_selectivity,
 )
@@ -54,12 +48,6 @@ from rebuild_within_da_rest import (  # noqa: E402
     load_checkpoints,
     population_levels,
 )
-from recompute_brainwide_all_da_donors import (  # noqa: E402
-    bh,
-    build_populations,
-    load_da,
-    load_whb_reference,
-)
 
 
 RELEASE = ROOT / "release/development"
@@ -70,11 +58,84 @@ MANUSCRIPT = Path(
 ).expanduser()
 MOUSE_ORTHOLOGS = MANUSCRIPT / "Data/Mouse_Human_Gene_Orthologs.tsv"
 MACAQUE_ORTHOLOGS = DATA / "cache/ensembl/116/human_macaca_mulatta_orthologs.tsv"
-NEW_TARGETS = {"IL23R", "SOD1", "SMN2", "LDHA", "APOB"}
-MOUSE_CACHE = OUTPUT / "mouse_brainwide_target_checkpoints"
-MOUSE_AXIS_CACHE = OUTPUT / "mouse_brainwide_new_axes"
+LABEL_ONLY_TARGETS = {"IL23R", "SOD1", "SMN2", "LDHA", "APOB"}
 MACAQUE_AXIS_CACHE = OUTPUT / "macaque_axes"
 MOUSE_REGION = DATA / "derived/m2h_fda_scdrs_atlas_v2/mouse_whb_region_pseudobulk_pooled"
+DA_PB = DATA / "derived/m2h_fda_scdrs_atlas_v2/pseudobulk/human_integrated_control_da_leaf"
+WHB = DATA / "derived/m2h_fda_scdrs_atlas_v2/human_whb_region_pseudobulk"
+
+
+def bh(p):
+    p = np.asarray(p, float); out = np.full(p.shape, np.nan); ok = np.isfinite(p)
+    if ok.sum() == 0:
+        return out
+    pv = p[ok]; m = pv.size; o = np.argsort(pv); r = pv[o] * m / (np.arange(m) + 1)
+    r = np.minimum.accumulate(r[::-1])[::-1]; q = np.empty(m); q[o] = np.minimum(r, 1); out[ok] = q
+    return out
+
+
+def build_populations(leaves):
+    pops = {l: {l} for l in leaves}
+    for fam in ("Sox6", "Calb1", "Gad2"):
+        mem = {l for l in leaves if l.startswith(fam + ":")}
+        if mem:
+            pops[fam] = mem
+    pops["Anxa1"] = {l for l in leaves if l in set(ANXA1_LEAVES)}
+    return {k: v for k, v in pops.items() if v}
+
+
+def load_da():
+    feats = pd.read_parquet(str(DA_PB) + ".features.parquet")
+    meta = pd.read_parquet(str(DA_PB) + ".metadata.parquet").reset_index(drop=True)
+    C = sp.load_npz(str(DA_PB) + ".counts.npz")
+    detected = sp.load_npz(str(DA_PB) + ".detected_cells.npz")
+    if C.shape[0] != len(meta):
+        C = C.T
+    if detected.shape[0] != len(meta):
+        detected = detected.T
+    return (
+        np.asarray(C.todense(), float),
+        np.asarray(detected.todense(), float),
+        feats["feature_name"].astype(str).str.upper().to_numpy(),
+        meta,
+    )
+
+
+def load_whb_reference():
+    """One pooled reference profile per anatomy (Neurons + Nonneurons, all WHB donors)."""
+    parts = []
+    for p in ("Neurons", "Nonneurons"):
+        md = pd.read_parquet(WHB / f"{p}.region_metadata.parquet").reset_index(drop=True)
+        ft = pd.read_parquet(WHB / f"{p}.region_features.parquet")
+        z = np.load(WHB / f"{p}.region_counts.npz")
+        C = np.asarray(z["counts"], dtype=float)
+        if C.shape[0] != len(md):
+            C = C.T
+        parts.append((C, ft["feature_name"].astype(str).str.upper().to_numpy(), md))
+    genes = parts[0][1]
+    assert (parts[1][1] == genes).all(), "WHB partitions have different feature order"
+    anatomies = sorted(set(parts[0][2]["anatomy"]) | set(parts[1][2]["anatomy"]))
+    ref_counts, ref_lib, ref_detected, ref_cells = {}, {}, {}, {}
+    for a in anatomies:
+        c = np.zeros(len(genes)); det = np.zeros(len(genes)); L = 0.0; cells = 0
+        for Cd, _g, md in parts:
+            m = md["anatomy"].eq(a).to_numpy()
+            if m.any():
+                partition = "Neurons" if md is parts[0][2] else "Nonneurons"
+                z = np.load(WHB / f"{partition}.region_counts.npz")
+                detected = np.asarray(z["detected"], dtype=float)
+                if detected.shape[0] != len(md):
+                    detected = detected.T
+                c += Cd[m].sum(0)
+                det += detected[m].sum(0)
+                L += float(md.loc[m, "library_size"].sum())
+                cells += int(md.loc[m, "n_cells"].sum())
+        if L > 0:
+            ref_counts[a] = c; ref_lib[a] = L
+            ref_detected[a] = det; ref_cells[a] = cells
+    return ref_counts, ref_lib, ref_detected, ref_cells, genes
+
+
 
 
 def sha256(path: Path) -> str:
@@ -122,7 +183,7 @@ def active_populations() -> dict[str, list[str]]:
     expected = {"human": 22, "mouse": 22, "macaque": 22}
     observed = {species: len(values) for species, values in output.items()}
     if observed != expected:
-        raise ValueError(f"no-branch population grid differs: {observed}")
+        raise ValueError(f"population grid differs: {observed}")
     return output
 
 
@@ -176,7 +237,7 @@ def human_brainwide_axes(
     }
     memberships = build_populations(set(da_meta["population_id"].astype(str)))
     if set(populations) != set(memberships):
-        raise ValueError("human brain-wide population membership differs from no-branch grid")
+        raise ValueError("human brain-wide population membership differs from population grid")
     output = {}
     for population in populations:
         focal = {}
@@ -266,15 +327,6 @@ def human_brainwide_axes(
     return output
 
 
-def load_checkpoint(path: Path):
-    representation = json.loads(path.read_text()).get("matrix_representation")
-    if representation == "disk_backed_raw_count_sums_by_donor_population":
-        return load_disk_pseudobulk_checkpoint(path, verify_hashes=False)
-    if representation == "raw_count_sums_by_donor_population":
-        return load_sparse_pseudobulk_checkpoint(path)
-    raise ValueError(f"unsupported pseudobulk checkpoint: {path}")
-
-
 def subset_checkpoint(result, names, wanted: set[str]) -> tuple[SparsePseudobulkResult, tuple[str, ...]]:
     positions = [index for index, name in enumerate(names) if str(name) in wanted]
     selected_names = tuple(str(names[index]) for index in positions)
@@ -293,145 +345,6 @@ def subset_checkpoint(result, names, wanted: set[str]) -> tuple[SparsePseudobulk
         ),
         selected_names,
     )
-
-
-def compute_mouse_brainwide_new_axes(
-    target_registry: pd.DataFrame,
-    populations: list[str],
-) -> dict[str, pd.DataFrame]:
-    plan = pd.read_parquet(RELEASE / "genomewide_selectivity_job_plan.parquet")
-    template = plan[
-        plan["species"].astype(str).eq("mouse")
-        & plan["axis_id"].astype(str).eq("brainwide")
-    ].iloc[0]
-    template_paths = mouse_brainwide_source_paths(template)
-    comparator_paths = [Path(value) for value in json.loads(template["comparator_tables_json"])]
-    comparator_populations = sorted(
-        {
-            value
-            for path in comparator_paths
-            for value in pd.read_parquet(path)["population_id"].dropna().astype(str)
-        }
-    )
-    eligible = target_registry[
-        target_registry["human_gene"].astype(str).isin(NEW_TARGETS)
-        & target_registry["gene_mapping_status"].astype(str).eq(
-            "reciprocal_one_to_one_mouse_ortholog"
-        )
-    ]
-    wanted = set(eligible["species_gene"].astype(str))
-    nonfocal_paths = template_paths[2:]
-    nonfocal = []
-    nonfocal_names = []
-    for index, _path in enumerate(nonfocal_paths, start=2):
-        selected, selected_names = load_sparse_pseudobulk_checkpoint(
-            MOUSE_CACHE / f"mouse_bw_targets_{index}.manifest.json"
-        )
-        nonfocal.append(selected)
-        nonfocal_names.append(selected_names)
-    if len(set(nonfocal_names)) != 1:
-        raise ValueError("mouse whole-brain target feature order differs by partition")
-    output = {}
-    for level in ("family", "leaf"):
-        focal_index = 0 if level == "family" else 1
-        focal, focal_names = load_sparse_pseudobulk_checkpoint(
-            MOUSE_CACHE / f"mouse_bw_targets_{focal_index}.manifest.json"
-        )
-        combined, names = combine_disk_pseudobulk_partitions(
-            [focal, *nonfocal], [focal_names, *nonfocal_names]
-        )
-        level_populations = [
-            population
-            for population in populations
-            if (":" not in population) == (level == "family")
-        ]
-        for population in level_populations:
-            axis = chunked_strongest_competitor_selectivity(
-                combined,
-                names,
-                focal_population=population,
-                comparator_populations=comparator_populations,
-                gene_chunk_size=100,
-                minimum_common_donors=3,
-                minimum_cells_per_donor_population=10,
-                minimum_focal_detection=0.05,
-            )
-            output[population] = axis
-            print(f"  mouse brainwide additions {population}")
-    return output
-
-
-def mouse_brainwide_new_axes(
-    target_registry: pd.DataFrame,
-    populations: list[str],
-) -> dict[str, pd.DataFrame]:
-    output = {}
-    missing = []
-    for population in populations:
-        path = MOUSE_AXIS_CACHE / f"{population.replace(':', '__')}.parquet"
-        if path.is_file():
-            output[population] = pd.read_parquet(path)
-        else:
-            missing.append(population)
-    if missing:
-        raise FileNotFoundError(f"mouse brain-wide axis caches are missing: {missing}")
-    return output
-
-
-def mouse_brainwide_source_paths(template: pd.Series | None = None) -> list[Path]:
-    if template is None:
-        plan = pd.read_parquet(RELEASE / "genomewide_selectivity_job_plan.parquet")
-        template = plan[
-            plan["species"].astype(str).eq("mouse")
-            & plan["axis_id"].astype(str).eq("brainwide")
-        ].iloc[0]
-    source = [Path(value) for value in json.loads(template["checkpoint_manifests_json"])]
-    focal_root = DATA / "derived/m2h_fda_scdrs_atlas_v2/mouse_whb_pseudobulk/focal"
-    return [
-        focal_root / "mouse_whb_focal_family.manifest.json",
-        focal_root / "mouse_whb_focal_leaf.manifest.json",
-        *source[1:],
-    ]
-
-
-def cache_mouse_partition(index: int) -> None:
-    paths = mouse_brainwide_source_paths()
-    if index < 0 or index >= len(paths):
-        raise ValueError(f"mouse cache index must be 0 to {len(paths) - 1}")
-    _edges, registries, _labels = build_universe()
-    registry = registries["mouse"]
-    wanted = set(
-        registry.loc[
-            registry["human_gene"].astype(str).isin(NEW_TARGETS)
-            & registry["gene_mapping_status"].astype(str).eq(
-                "reciprocal_one_to_one_mouse_ortholog"
-            ),
-            "species_gene",
-        ].astype(str)
-    )
-    result, names = load_checkpoint(paths[index])
-    subset, selected_names = subset_checkpoint(result, names, wanted)
-    MOUSE_CACHE.mkdir(parents=True, exist_ok=True)
-    manifest = save_sparse_pseudobulk_checkpoint(
-        subset,
-        selected_names,
-        MOUSE_CACHE,
-        checkpoint_id=f"mouse_bw_targets_{index}",
-        overwrite=True,
-    )
-    print(json.dumps({"index": index, "source": str(paths[index]), "cache": str(manifest)}))
-
-
-def cache_mouse_axis(index: int) -> None:
-    _edges, registries, _labels = build_universe()
-    populations = active_populations()["mouse"]
-    if index < 0 or index >= len(populations):
-        raise ValueError(f"mouse axis index must be 0 to {len(populations) - 1}")
-    population = populations[index]
-    axis = compute_mouse_brainwide_new_axes(registries["mouse"], [population])[population]
-    path = MOUSE_AXIS_CACHE / f"{population.replace(':', '__')}.parquet"
-    atomic_parquet(axis, path)
-    print(json.dumps({"index": index, "population": population, "path": str(path)}))
 
 
 def mouse_brainwide_axes(
@@ -564,7 +477,7 @@ def within_axes(
     populations: list[str],
     checkpoints: dict,
 ) -> dict[str, pd.DataFrame]:
-    """Reuse verified pooled-rest rows and compute only the five new targets."""
+    """Combine pooled-rest within-DA rows with estimates for label-only targets."""
 
     existing = pd.read_parquet(RELEASE / "target_population_selectivity.rest_da.parquet")
     existing = existing[
@@ -591,7 +504,7 @@ def within_axes(
     }
     columns = list(rename.values())
     eligible = target_registry[
-        target_registry["human_gene"].astype(str).isin(NEW_TARGETS)
+        target_registry["human_gene"].astype(str).isin(LABEL_ONLY_TARGETS)
         & target_registry["gene_mapping_status"].astype(str).eq(
             "human_direct" if species == "human" else "reciprocal_one_to_one_mouse_ortholog"
         )
@@ -634,27 +547,6 @@ def within_axes(
         output[population] = axis
         print(f"  {species} within DA {population}")
     return output
-
-
-def macaque_axes(
-    target_registry: pd.DataFrame,
-    populations: list[str],
-) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
-    del target_registry
-    return load_macaque_axes(populations)
-
-
-def cache_macaque_axes() -> None:
-    raise RuntimeError(
-        "use scripts/build_hmba_rhesus_fda.py axes for strict rhesus caches"
-    )
-
-
-def cache_macaque_axis(index: int) -> None:
-    del index
-    raise RuntimeError(
-        "use scripts/build_hmba_rhesus_fda.py axes for strict rhesus caches"
-    )
 
 
 def load_macaque_axes(populations: list[str]) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
@@ -781,7 +673,7 @@ def build() -> tuple[pd.DataFrame, dict[str, pd.DataFrame], pd.DataFrame, pd.Dat
             "populations": {species: len(values) for species, values in populations.items()},
             "traits": result["trait_id"].nunique(),
             "direct_label_edges": len(labels),
-            "new_targets": sorted(NEW_TARGETS),
+            "label_only_targets": sorted(LABEL_ONLY_TARGETS),
         },
         "outputs": {},
         "pipeline_files": {
@@ -859,24 +751,12 @@ def apply() -> None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true")
-    parser.add_argument("--cache-mouse-partition", type=int)
-    parser.add_argument("--cache-mouse-axis", type=int)
-    parser.add_argument("--cache-macaque-axes", action="store_true")
-    parser.add_argument("--cache-macaque-axis", type=int)
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     arguments = parse_args()
-    if arguments.cache_mouse_partition is not None:
-        cache_mouse_partition(arguments.cache_mouse_partition)
-    elif arguments.cache_mouse_axis is not None:
-        cache_mouse_axis(arguments.cache_mouse_axis)
-    elif arguments.cache_macaque_axes:
-        cache_macaque_axes()
-    elif arguments.cache_macaque_axis is not None:
-        cache_macaque_axis(arguments.cache_macaque_axis)
-    elif arguments.apply:
+    if arguments.apply:
         apply()
     else:
         build()

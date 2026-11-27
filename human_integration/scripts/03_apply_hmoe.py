@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Apply the released HMoE model to the 823-cell Siletti DA atlas."""
+"""Apply the released HMoE model to the 823-cell Siletti DA atlas.
+
+Run: python human_integration/scripts/03_apply_hmoe.py <siletti_da_neurons.h5ad> <output.csv>
+"""
 
 from __future__ import annotations
 
@@ -70,8 +73,8 @@ def main() -> None:
 
     if not args.input.is_file():
         raise SystemExit(f"input not found: {args.input}")
-    result = build_predictions(args.input, args.output)
-    print(f"wrote {args.output} ({len(result)} cells)")
+    build_predictions(args.input, args.output)
+    print(f"wrote {args.output}")
 
 
 if __name__ == "__main__":

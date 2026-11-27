@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 (supp) - Siletti human DA neurons: HMoE transfer vs ground truth (2x2 UMAP)."""
+"""Figure 2 (supp) - Siletti human DA neurons: HMoE transfer vs ground truth (2x2 UMAP).
+
+Run: python panel_siletti_umap.py
+"""
 import sys
 from collections import Counter
 from pathlib import Path
@@ -128,7 +131,6 @@ def main():
     fig.suptitle(f"Siletti human DA neurons – HMoE transfer vs ground truth (n={n:,})",
                  fontweight="bold", fontsize=14.5, y=0.975)
     figio.save_panel(fig, OUT / "siletti_umap")
-    print(f"  -> siletti_umap  ({n:,} cells)")
 
 
 if __name__ == "__main__":

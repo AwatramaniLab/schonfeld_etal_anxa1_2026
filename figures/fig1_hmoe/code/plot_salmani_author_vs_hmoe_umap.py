@@ -95,16 +95,13 @@ def norm01(v, lo_pct=0, hi_pct=99):
 
 
 def load():
-    """Authors' DA atlas only: the celltype==midbrain_Dopaminergic cells (the 8 mDA territories), left-joined to our HMoE predictions by GEO barcode."""
+    """Author-annotated DA cells whose UMAP neighbours are mostly DA, joined to HMoE predictions by barcode."""
     auth = pd.read_parquet(AUTH)
     is_mda = (auth["celltype"] == "midbrain_Dopaminergic").to_numpy()
     X = auth[["umap_x", "umap_y"]].to_numpy()
     _, idx = NearestNeighbors(n_neighbors=FLOATER_KNN + 1).fit(X).kneighbors(X)
     frac_nonmda = 1.0 - is_mda[idx[:, 1:]].mean(1)
     keep = is_mda & (frac_nonmda <= FLOATER_MAX_NONMDA)
-    n_float = int((is_mda & ~keep).sum())
-    print(f"authors' DA cells {int(is_mda.sum()):,}  |  dropped {n_float} floating "
-          f"(>{int(FLOATER_MAX_NONMDA*100)}% non-mDA neighbours)  |  kept {int(keep.sum()):,}")
     auth = auth[keep].reset_index(drop=True)
     pred = pd.read_parquet(PRED)[["barcode", "pred_subtype", "pred_family"]]
     pred["pred_family"] = pred["pred_subtype"].str.split(":").str[0]

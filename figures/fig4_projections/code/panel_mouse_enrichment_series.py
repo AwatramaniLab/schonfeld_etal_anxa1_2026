@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 4 mouse panel: MERFISH enrichment series across five coronal levels for three driver groups."""
+"""Figure 4b: mouse communication-affinity fields across five coronal levels.
+
+Run: python figures/fig4_projections/code/panel_mouse_enrichment_series.py
+"""
 import sys
 from pathlib import Path
 
@@ -11,8 +14,8 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
-import figio                                               # noqa: E402
-from fig4_common import FROZEN, OUT                        # noqa: E402
+import figio
+from fig4_common import FROZEN, OUT
 
 CCF_AP_BREGMA_OFFSET_MM = 5.4
 NORM = TwoSlopeNorm(0, -1, 1)

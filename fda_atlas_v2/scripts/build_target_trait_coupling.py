@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build rank-inert donor-level target to leave-out scDRS coupling evidence."""
+"""Build donor-level coupling between target expression and leave-target-out scDRS scores.
+
+Run:  python scripts/build_target_trait_coupling.py --input <donor_summaries.parquet>
+"""
 
 from __future__ import annotations
 
@@ -89,7 +92,7 @@ def main() -> None:
     partial.replace(path)
     manifest = {
         "release_id": args.release_id,
-        "scope": "rank-inert family/subtype DA genetic-liability-program coexpression",
+        "scope": "donor-level target expression and scDRS coupling in DA families and subtypes",
         "inputs": [
             {"path": str(source), "sha256": sha256(source)} for source in sources
         ],
@@ -103,8 +106,8 @@ def main() -> None:
         "method": {
             "analysis_unit": "donor by HMoE population summary",
             "cell_pseudoreplication": False,
-            "fdr_scope": "species by trait by population by source partition by leave-out method",
-            "primary": "leave LD block out when mapped; otherwise leave target out",
+            "fdr_scope": "species by trait by population by analysis partition",
+            "leave_out": "tested target omitted from its own scDRS score",
             "source_partitions": (
                 "Kamath and Siletti scoring strata form one integrated primary human "
                 "analysis; mouse and macaque (Allen HMBA control) are the second and "

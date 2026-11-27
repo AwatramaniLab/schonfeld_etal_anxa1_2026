@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the public source-citation and reuse-terms registry."""
+"""Build the public source-citation and reuse-terms registry.
+
+Run:  python scripts/build_source_citations.py
+"""
 
 from __future__ import annotations
 

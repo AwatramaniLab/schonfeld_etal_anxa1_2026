@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 (supp) - Kamath within-species subtype marker heatmap (PurpleAndYellow)."""
+"""Figure 2 (supp) - Kamath within-species subtype marker heatmap (PurpleAndYellow).
+
+Run: python panel_kamath_subtype_heatmap.py
+"""
 import json
 import sys
 from pathlib import Path
@@ -103,7 +106,6 @@ def main():
     cb.set_ticklabels([f"{VLO:.1f}", "0", f"{VHI:.1f}"])
 
     figio.save_panel(fig, OUT / "kamath_subtype_heatmap")
-    print(f"  -> kamath_subtype_heatmap  ({ng} genes x {len(subs)} subtypes + 3 pooled cols)")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 (supp) - Kamath scANVI label transfer (family + subtype), 1x2."""
+"""Figure 2 (supp) - Kamath scANVI label transfer (family + subtype), 1x2.
+
+Run: python panel_kamath_scanvi_vs_hmoe.py
+"""
 import sys
 from collections import Counter
 from pathlib import Path
@@ -114,7 +117,6 @@ def main():
     fig.suptitle(f"Kamath DA neurons: scANVI label transfer (all DA cells, n={n:,})",
                  fontweight="bold", fontsize=14.5, y=0.97)
     figio.save_panel(fig, OUT / "kamath_umap_scanvi_vs_hmoe")
-    print(f"  -> kamath_umap_scanvi_vs_hmoe  ({n:,} cells)")
 
 
 if __name__ == "__main__":

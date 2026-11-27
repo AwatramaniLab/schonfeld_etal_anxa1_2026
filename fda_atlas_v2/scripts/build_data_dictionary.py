@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the public machine-readable release data dictionary."""
+"""Build the public machine-readable release data dictionary.
+
+Run:  python scripts/build_data_dictionary.py
+"""
 
 from __future__ import annotations
 

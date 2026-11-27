@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 - Kamath ground-truth cell type -> HMoE predicted subtype Sankey."""
+"""Figure 2 - Kamath ground-truth cell type -> HMoE predicted subtype Sankey.
+
+Run: python panel_kamath_groundtruth_sankey.py
+"""
 import sys
 from pathlib import Path
 
@@ -68,14 +71,12 @@ def sankey(d, min_cells=10):
 
     fig, ax = plt.subplots(figsize=(11.0, 12.2))
     barw, xL, xR = 0.020, 0.315, 0.685
-    kept = 0
     for (i, j), (l0, l1) in segL.items():
         r0, r1 = segR[(i, j)]
         frac = M[i, j] / lt[i]
         alpha = float(np.clip(0.10 + 0.72 * frac, 0.10, 0.80))
         _ribbon(ax, xL, xR, 1 - l1, 1 - l0, 1 - r1, 1 - r0,
                 KAMATH_CT_COLORS.get(left[i], "#999"), alpha)
-        kept += M[i, j]
 
     for i in range(len(left)):
         y = 1 - (topL[i] + hL[i])
@@ -99,8 +100,6 @@ def sankey(d, min_cells=10):
     ax.set_xlim(0, 1); ax.set_ylim(-0.015, 1.05); ax.axis("off")
 
     figio.save_panel(fig, OUT / "kamath_groundtruth_subtype_sankey", pad_inches=0.05)
-    print(f"  -> kamath_groundtruth_subtype_sankey  ({len(segL)} ribbons, "
-          f"{100*kept/N:.1f}% of cells, N={int(N):,})")
 
 
 def main():
@@ -108,7 +107,6 @@ def main():
     da = ~df["gad2_excluded"].values.astype(bool)
     d = pd.DataFrame({"Cell_Type": df["Cell_Type"].astype(str).values[da],
                       "pred_subtype": df["pred_subtype"].astype(str).values[da]})
-    print(f"DA cells: {len(d):,}")
     sankey(d)
 
 

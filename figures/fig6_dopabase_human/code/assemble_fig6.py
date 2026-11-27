@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Assemble Figure 6: DopaBase Human and the FDA Drug Target Atlas."""
+"""Assemble Figure 6: DopaBase Human and the FDA Drug Target Atlas.
+
+Run: python figures/fig6_dopabase_human/code/assemble_fig6.py
+"""
 import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 from PIL import Image
 
-from fig6_common import OUTPUT, PANELS, HAVE_FIGIO, PANEL_DPI
+from fig6_common import OUTPUT, PANELS, PANEL_DPI
 
 MM = 25.4
 FIG_W_MM = 183.0
-FONT = "Helvetica" if HAVE_FIGIO else "DejaVu Sans"
-if not HAVE_FIGIO:
-    print("WARNING: rendering labels in DejaVu Sans, NOT Helvetica.")
+FONT = "sans-serif"
 
 PT_LETTER, PT_TITLE, PT_CALL = 9, 7.5, 7.0
 INK, MUTED, ACCENT = "#111111", "#5a6772", "#1d7a46"
@@ -122,11 +123,9 @@ def _mark_images_interpolatable(path):
         from pypdf import PdfReader, PdfWriter
         from pypdf.generic import BooleanObject, NameObject
     except Exception:                                    # noqa: BLE001
-        print(f"  (pypdf unavailable; {path.name} left without /Interpolate)")
-        return 0
+        return
     reader = PdfReader(str(path))
     writer = PdfWriter()
-    n = 0
     for page in reader.pages:
         res = page.get("/Resources")
         xo = res.get("/XObject") if res else None
@@ -135,11 +134,9 @@ def _mark_images_interpolatable(path):
                 obj = xo[key].get_object()
                 if obj.get("/Subtype") == "/Image":
                     obj[NameObject("/Interpolate")] = BooleanObject(True)
-                    n += 1
         writer.add_page(page)
     with open(path, "wb") as fh:
         writer.write(fh)
-    return n
 
 
 def main():
@@ -154,16 +151,15 @@ def main():
 
     fig = plt.figure(figsize=(FIG_W_MM / MM, total_h / MM))
     fig.patch.set_facecolor("white")
-    used = build(fig, total_h)
+    build(fig, total_h)
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
     dpi = PANEL_DPI
-    print(f"saving at {dpi} dpi; panels are pixel-exact so nothing is resampled")
     global VARIANT
 
     p = OUTPUT / f"fig6_dopabase_human.png"
     fig.savefig(p, facecolor="white", dpi=dpi)
-    print(f"wrote {p.name}  ({p.stat().st_size/1024/1024:.1f} MB, panels 1:1 at {dpi} dpi)")
+    print(f"  wrote {p.name}")
     plt.close(fig)
 
     VARIANT = ".native"
@@ -172,21 +168,14 @@ def main():
     build(fig2, total_h)
     pdf = OUTPUT / f"fig6_dopabase_human.pdf"
     fig2.savefig(pdf, facecolor="white", dpi=dpi, format="pdf")
-    marked = _mark_images_interpolatable(pdf)
-    print(f"wrote {pdf.name}  ({pdf.stat().st_size/1024/1024:.1f} MB, native panels, "
-          f"{marked} marked interpolatable)")
+    _mark_images_interpolatable(pdf)
+    print(f"  wrote {pdf.name}")
 
     ai = OUTPUT / f"fig6_dopabase_human.ai"
     ai.write_bytes(pdf.read_bytes())
-    print(f"wrote {ai.name}  (byte-identical copy of the .pdf)")
+    print(f"  wrote {ai.name}")
     plt.close(fig2)
     VARIANT = ""
-
-    print(f"\ncanvas {FIG_W_MM} x {total_h} mm; content ends at {used:.1f} mm "
-          f"({'fits' if used <= total_h else 'OVERFLOW'})")
-    if total_h > 247:
-        print(f"NOTE: {total_h:.0f} mm exceeds the 247 mm full-page limit by "
-              f"{total_h-247:.0f} mm.")
 
 
 if __name__ == "__main__":

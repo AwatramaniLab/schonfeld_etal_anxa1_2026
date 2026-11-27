@@ -1,4 +1,7 @@
-"""Phase 3b (export): write the combined raw-count matrix + metadata to disk for Seurat."""
+"""Write the combined raw-count matrix and metadata for Seurat RPCA integration.
+
+Run: python scripts/03b_export_for_seurat.py
+"""
 import os
 from pathlib import Path
 import scanpy as sc
@@ -22,15 +25,12 @@ def main():
     sc.pp.filter_genes(a, min_cells=3)
     sc.pp.highly_variable_genes(a, n_top_genes=N_HVG, flavor="seurat_v3",
                                 batch_key="study", subset=True)
-    print("exporting HVG-only:", a.shape)
     X = a.layers["counts"]
     X = X.tocsr() if sp.issparse(X) else sp.csr_matrix(X)
     sio.mmwrite(str(EXP / "counts.mtx"), X.T.tocsr())
     (EXP / "genes.txt").write_text("\n".join(map(str, a.var_names)))
     (EXP / "cells.txt").write_text("\n".join(map(str, a.obs_names)))
     a.obs.to_csv(EXP / "metadata.csv")
-    print("exported to", EXP)
-    print("  counts (genes x cells):", X.T.shape)
 
 
 if __name__ == "__main__":

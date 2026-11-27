@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Freeze the per-subtype dorsolateral-ventromedial centres of mass and super-bin group masses read by code/manuscript_stats.py.
+"""Freeze the per-subtype caudoputamen centres of mass and the super-bin group masses read by code/manuscript_stats.py.
 
 Run: M2H_SOURCE_ROOT=/path/to/source-workspace python freeze_manuscript_stats.py
 """
@@ -16,7 +16,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for tag in DATASETS:
         bl, bins, w = load(tag)
-        dlvm_com(bl, bins).to_csv(out / f"{tag}_dlvm_com.csv", index=False)
+        if tag == "LRRK2":
+            dlvm_com(bl, bins).to_csv(out / f"{tag}_dlvm_com.csv", index=False)
         superbins(bl, bins, w).to_csv(out / f"{tag}_superbins.csv", index=False)
 
 

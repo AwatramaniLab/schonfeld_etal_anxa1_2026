@@ -1,4 +1,7 @@
-"""Phase 6: slim the browser h5ad for the DopaBase Human Hugging Face Space."""
+"""Slim the browser h5ad for the DopaBase Human deployment.
+
+Run: python scripts/06_slim_browser.py [input.h5ad] [output.h5ad]
+"""
 import sys
 import os
 from pathlib import Path
@@ -17,8 +20,6 @@ KEEP_UNS = {"dataset_switch", "hover_fields", "integration",
 
 def main():
     a = ad.read_h5ad(IN)
-    print("in:", a.shape, "X nnz", a.X.nnz)
-
     X = a.X.tocsr()
     X.data = np.rint(X.data).astype(np.int32)
     a.X = X
@@ -28,10 +29,6 @@ def main():
     a.raw = None
 
     a.write_h5ad(OUT, compression="gzip", compression_opts=6)
-    import os
-    mb = os.path.getsize(OUT) / 1e6
-    print(f"out: {OUT.name}  {mb:.0f} MB  (X dtype {a.X.dtype}, layers {list(a.layers)})")
-    print("uns:", list(a.uns.keys()), "obsm:", list(a.obsm.keys()))
 
 
 if __name__ == "__main__":

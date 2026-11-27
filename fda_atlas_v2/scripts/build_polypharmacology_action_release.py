@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build target-action and complete portfolio summaries for every drug identity."""
+"""Build target-action and complete portfolio summaries for every drug identity.
+
+Run:  python scripts/build_polypharmacology_action_release.py
+"""
 
 from __future__ import annotations
 

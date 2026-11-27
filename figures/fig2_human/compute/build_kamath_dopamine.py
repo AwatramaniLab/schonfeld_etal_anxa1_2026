@@ -69,5 +69,3 @@ ad.obsm["X_umap"] = umap.astype(np.float32)
 assert ad.n_obs == 22048, ad.n_obs
 assert not ad.obs[["Cell_Type", "Status", "Donor_Age", "Donor_PMI"]].isna().any().any()
 ad.write_h5ad(OUT, compression="gzip")
-print(f"wrote {OUT.name}: {ad.n_obs} cells x {ad.n_vars} genes "
-      f"({OUT.stat().st_size / 1024 ** 2:.0f} MB)")

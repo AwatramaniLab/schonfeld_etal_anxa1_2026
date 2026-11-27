@@ -27,8 +27,8 @@ X <- log1p(sweep(as.matrix(X), 1, lib_sizes / 10000, "/"))
 alra_mat <- alra(X)$A_norm_rank_k_cor_sc
 
 tables <- list(
-  Kamath_alra_imputed.csv = c("SOX6", "CALB1", "ANXA1", "ALDH1A1", "GAD2"),
-  Kamath_alra_tafa1_markers.csv = c("ASTN2", "PCDH17", "CNTN5", "TAFA1", "LMO3", "TPBG")
+  Kamath_alra_imputed.csv = c("ALDH1A1"),
+  Kamath_alra_tafa1_markers.csv = c("PCDH17", "TAFA1", "TPBG")
 )
 for (name in names(tables)) {
   genes <- tables[[name]]

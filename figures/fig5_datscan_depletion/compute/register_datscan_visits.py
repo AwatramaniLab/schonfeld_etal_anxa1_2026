@@ -28,17 +28,11 @@ vois = striatal_vois(FSL, SPATIAL / "osgk_striatum.nii.gz")
 affine = vois["affine"]
 cwm = cwm_reference(FSL, vois["striatum"])
 
-candidates = visit_candidates(PPMI)
-chosen = select_visits(candidates)
-print(f"candidate visits: {len(candidates)}  selected: {len(chosen)}")
+chosen = select_visits(visit_candidates(PPMI))
 
 fixed = ants.image_read(str(SPATIAL / "fpcit_fsl_grid.nii.gz"))
 binary = dcm2niix()
-written = 0
-for index, row in enumerate(chosen.itertuples()):
+for row in chosen.itertuples():
     out = VISITS / f"{row.PATNO}_{row.date}_suvr.nii.gz"
-    if out.exists() or normalize(row.files, str(out), fixed, affine, cwm, binary, attempts=3):
-        written += 1
-    if (index + 1) % 100 == 0:
-        print(f"    {index + 1}/{len(chosen)}")
-print(f"visit volumes available: {written}")
+    if not out.exists():
+        normalize(row.files, str(out), fixed, affine, cwm, binary, attempts=3)

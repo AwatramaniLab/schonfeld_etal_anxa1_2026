@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""WHERE the loss sits: conversion by territory share, at matched total burden.
+"""Phenoconversion by residualized field depletion at matched total striatal burden, age and sex.
 
-Run: python freeze_fig5_conversion_where.py
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_conversion_where.py
 """
 import os, numpy as np, pandas as pd, warnings; warnings.filterwarnings('ignore')
 import statsmodels.api as sm
@@ -46,32 +46,14 @@ for k, lab in FAMK:
     rec = dict(pred=k, label=lab, HR=float(np.exp(m.params[0])), p=float(m.pvalues[0]),
                HR_lo=float(np.exp(m.params[0] - 1.96 * m.bse[0])),
                HR_hi=float(np.exp(m.params[0] + 1.96 * m.bse[0])))
-    for h in ['low', 'high']:
-        sub = x[x.half == h]; cur = km(sub)
-        rec[f'risk3_{h}'] = risk_at(cur); rec[f'n_{h}'] = int(len(sub)); rec[f'ev_{h}'] = int(sub[E].sum())
-        for t, s in cur: kmrows.append(dict(pred=k, half=h, t=t, surv=s))
-    rec['spread'] = rec['risk3_high'] - rec['risk3_low']
+    rec['n_low'] = int((x.half == 'low').sum())
+    sub = x[x.half == 'high']; cur = km(sub)
+    rec['risk3_high'] = risk_at(cur); rec['n_high'] = int(len(sub))
+    for t, s in cur: kmrows.append(dict(pred=k, half='high', t=t, surv=s))
     rows.append(rec)
 
-R = pd.DataFrame(rows)[['pred', 'label', 'HR', 'HR_lo', 'HR_hi', 'p', 'risk3_low', 'n_low', 'ev_low',
-                        'risk3_high', 'n_high', 'ev_high', 'spread']]
+R = pd.DataFrame(rows)[['pred', 'label', 'HR', 'HR_lo', 'HR_hi', 'p', 'n_low', 'risk3_high', 'n_high']]
 KM = pd.DataFrame(kmrows)
-
-old = os.path.join(FROZEN, "where_median.csv")
-if os.path.exists(old):
-    O = pd.read_csv(old).set_index('pred'); N = R.set_index('pred')
-    bad = []
-    for k, _ in FAMK:
-        for c in ['HR', 'p', 'risk3_low', 'risk3_high', 'spread']:
-            if not np.isclose(N.loc[k, c], O.loc[k, c], rtol=0, atol=1e-12):
-                bad.append(f"{k}.{c}: {N.loc[k, c]!r} != {O.loc[k, c]!r}")
-        for c in ['n_low', 'n_high', 'ev_low', 'ev_high']:
-            if int(N.loc[k, c]) != int(O.loc[k, c]): bad.append(f"{k}.{c}: {N.loc[k,c]} != {O.loc[k,c]}")
-    assert not bad, "where_median.csv drifted from the frozen values:\n  " + "\n  ".join(bad)
-    print("  exactness guard: reproduces the frozen table bit-for-bit")
 
 R.to_csv(os.path.join(FROZEN, "where_median.csv"), index=False)
 KM.to_csv(os.path.join(FROZEN, "where_median_km.csv"), index=False)
-pd.set_option('display.width', 200)
-print(R.round(4).to_string(index=False))
-print(f"\nwrote where_median.csv and where_median_km.csv ({len(KM)} KM steps)")

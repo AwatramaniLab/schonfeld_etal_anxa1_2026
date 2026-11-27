@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build pending context coverage for every entity-target-trait tuple."""
+"""Build drug-target-trait context coverage for every entity-target-trait tuple.
+
+Run:  python scripts/build_pending_drug_contexts.py
+"""
 
 from __future__ import annotations
 

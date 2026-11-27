@@ -30,20 +30,16 @@ cohort["PATNO"] = cohort.PATNO.astype(int)
 selected = cohort[cohort.in_xing_sbr & cohort.cohort.isin(COHORTS)].sort_values("PATNO")
 wanted = {(int(row.PATNO), row.baseline_date): row.cohort for row in selected.itertuples()}
 members = {key: files for key, files in recon_members(PPMI / "images" / "datscan_spect" / "_zips").items() if key in wanted}
-print(f"baseline recons selected: {len(members)}")
 
 fixed = ants.image_read(str(SPATIAL / "fpcit_fsl_grid.nii.gz"))
 binary = dcm2niix()
 registered = []
-for index, (key, files) in enumerate(sorted(members.items())):
+for key, files in sorted(members.items()):
     out = VOLUMES / f"{key[0]}_suvr.nii.gz"
     if not out.exists() and not normalize(files, str(out), fixed, affine, cwm, binary):
         continue
     registered.append({"PATNO": key[0], "cohort": wanted[key]})
-    if (index + 1) % 100 == 0:
-        print(f"    {index + 1}/{len(members)}")
 table = pd.DataFrame(registered).sort_values("PATNO")
-print(f"registered volumes: {len(table)}")
 
 
 def group_stack(label):
@@ -61,4 +57,3 @@ nib.save(
     nib.Nifti1Image(np.nan_to_num(depletion).astype(np.float32), affine),
     SPATIAL / "datscan_pct_depletion.nii.gz",
 )
-print("datscan_pct_depletion.nii.gz")

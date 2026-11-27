@@ -110,7 +110,7 @@ def select_rhesus_da_cells(
 
 
 def population_members() -> dict[str, set[str]]:
-    """Return the branch-free public HMoE population membership map."""
+    """Return the HMoE population membership map."""
 
     members = {
         family: {leaf for leaf in CANONICAL_LEAVES if leaf.startswith(f"{family}:")}

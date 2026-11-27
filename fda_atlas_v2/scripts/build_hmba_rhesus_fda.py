@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the FDA Atlas rhesus HMBA focal-DA evidence."""
+"""Build the FDA Atlas rhesus HMBA focal-DA evidence.
+
+Run:  python scripts/build_hmba_rhesus_fda.py [prepare|score|effects|axes|all]
+"""
 
 from __future__ import annotations
 
@@ -388,8 +391,6 @@ def score_traits() -> pd.DataFrame:
         [pd.DataFrame({"const": 1.0, "n_genes": n_genes}, index=sct_cells), dummies],
         axis=1,
     )
-    print(f"  rhesus covariates: const + n_genes + {dummies.shape[1]} donor dummies "
-          f"({donor.nunique()} donors)", flush=True)
 
     data = ad.AnnData(
         X=np.asarray(sct.todense(), dtype=np.float32),
@@ -418,7 +419,6 @@ def score_traits() -> pd.DataFrame:
         output[f"scdrs_{trait}_norm_score"] = score["norm_score"].reindex(output.index)
         output[f"scdrs_{trait}_zscore"] = score["zscore"].reindex(output.index)
         gene_sets[trait] = {"path": str(path), "sha256": sha256(path), "matched_genes": len(genes)}
-        print(f"  scored rhesus {trait}: matched_genes={len(genes)}", flush=True)
     if not np.isfinite(output.to_numpy(dtype=float)).all():
         raise ValueError("rhesus HMBA scDRS scores contain nonfinite values")
     score_path = RELEASE / "rhesus_hmba_scdrs_scores.parquet"
@@ -445,7 +445,6 @@ def score_traits() -> pd.DataFrame:
             "n_ctrl": 1_000,
             "weight_opt": "vs",
             "random_seed": SEED,
-            "scoring_option": "B",
             "covariates": ["const", "n_genes", "donor_id (one-hot drop_first)"],
             "matrix_representation": "dense float32",
         },
@@ -820,10 +819,6 @@ def build_selectivity_axes() -> None:
         reference_metadata,
     ) = load_chiou_reference()
     registry = strict_target_registry()
-    mapped = registry[
-        registry["gene_mapping_status"].eq("reciprocal_one_to_one_macaque_ortholog")
-    ]
-    wanted = set(mapped["species_gene"].astype(str))
     hmba_genes = set(map(str, names))
     common_genes = [gene for gene in reference_genes if gene in hmba_genes]
     reference_positions = np.asarray(
@@ -850,7 +845,6 @@ def build_selectivity_axes() -> None:
             minimum_cells_per_donor_population=10,
             minimum_focal_detection=0.05,
         )
-        within = genomewide[genomewide["gene_id"].astype(str).isin(wanted)].copy()
         focal_expression, focal_detection, focal_donors, focal_cells = (
             focal_population_arrays(
                 pseudobulk,
@@ -899,14 +893,6 @@ def build_selectivity_axes() -> None:
             frame["analysis_cohort"] = "allen_hmba_rhesus_control"
         atomic_parquet(genomewide, AXIS_CACHE / f"{prefix}.within_da.parquet")
         atomic_parquet(brainwide, AXIS_CACHE / f"{prefix}.brainwide.parquet")
-        estimated = int(within["status"].eq("estimated").sum())
-        donors = int(pd.to_numeric(within["n_common_donors"], errors="coerce").max())
-        brain_estimated = int(brainwide["status"].eq("estimated").sum())
-        print(
-            f"  rhesus selectivity {population}: within={estimated}, "
-            f"brainwide={brain_estimated}, focal_donors={len(focal_donors)}",
-            flush=True,
-        )
     if not region_parts:
         raise ValueError("no rhesus brain-wide region contrasts were estimated")
     atomic_parquet(pd.concat(region_parts, ignore_index=True), MACAQUE_REGION_CONTRASTS)

@@ -1,4 +1,7 @@
-"""Phase 3b (finalize): attach the Seurat RPCA embedding to the combined AnnData, compute joint UMAP (2D + 3D) and Leiden, save standardized output."""
+"""Attach the Seurat RPCA embedding to the combined AnnData and compute 2D and 3D UMAPs.
+
+Run: python scripts/03b_finalize_rpca.py
+"""
 import os
 from pathlib import Path
 import numpy as np
@@ -19,16 +22,8 @@ def main():
     emb = pd.read_csv(RPCA_OUT / "rpca_embedding.csv", index_col=0)
     emb = emb.loc[a.obs_names]
     a.obsm["X_rpca"] = emb.values.astype(np.float32)
-    print("RPCA embedding:", a.obsm["X_rpca"].shape)
-
-    clu = RPCA_OUT / "rpca_clusters.csv"
-    if clu.exists():
-        c = pd.read_csv(clu).set_index("cell").loc[a.obs_names]
-        a.obs["leiden_rpca"] = pd.Categorical(c["leiden_rpca"].astype(str))
 
     sc.pp.neighbors(a, use_rep="X_rpca", random_state=SEED)
-    if "leiden_rpca" not in a.obs:
-        sc.tl.leiden(a, resolution=1.0, random_state=SEED, key_added="leiden_rpca")
     sc.tl.umap(a, random_state=SEED)
     a.obsm["X_umap_2d"] = a.obsm["X_umap"].copy()
     sc.tl.umap(a, n_components=3, random_state=SEED)
@@ -36,8 +31,6 @@ def main():
     a.obsm["X_umap"] = a.obsm["X_umap_2d"]
 
     a.write_h5ad(OUT)
-    print("DONE ->", OUT)
-    print(a.obs.groupby("leiden_rpca")["study"].value_counts().unstack().fillna(0).astype(int))
 
 
 if __name__ == "__main__":

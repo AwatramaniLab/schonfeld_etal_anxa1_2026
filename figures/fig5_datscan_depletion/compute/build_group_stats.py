@@ -48,7 +48,6 @@ weights = {group: np.clip(to_fsl(frame.centered_fields[group], "linear"), 0, Non
 putamen = to_fsl(frame.putamen.astype(float), "nearest") > 0.5
 caudate = to_fsl(frame.caudate.astype(float), "nearest") > 0.5
 masks = {"Pu": putamen, "Ca": caudate, "Ov": putamen | caudate}
-print("weights resampled", {group: int((weights[group] > 0).sum()) for group in GROUP_ORDER})
 
 scans = pd.read_parquet(PPMI / "derived" / "ppmi_scan_datscan.parquet")
 scans["PATNO"] = scans.PATNO.astype(int)
@@ -67,7 +66,6 @@ usable = np.isfinite(hc_age) & np.isfinite(hc_sex)
 design = np.c_[np.ones(usable.sum()), hc_age[usable], hc_sex[usable]]
 beta = np.linalg.lstsq(design, hc_stack[usable].reshape(usable.sum(), -1), rcond=None)[0].reshape(3, *hc_mean.shape)
 expected_hc = lambda age, sex: beta[0] + beta[1] * age + beta[2] * sex
-print(f"HC reference n={len(hc_patnos)}; age+sex model on {usable.sum()}")
 
 
 def weighted_mean(depletion, group, mask):
@@ -78,7 +76,7 @@ def weighted_mean(depletion, group, mask):
 
 rows = []
 pd_files = [path for path in sorted(VOLUMES.glob("*_suvr.nii.gz")) if int(path.name.split("_")[0]) in pd_ids]
-for index, path in enumerate(pd_files):
+for path in pd_files:
     patno = int(path.name.split("_")[0])
     age = by_patno.AGE_AT_VISIT.get(patno, np.nan)
     sex = by_patno.SEX.get(patno, np.nan)
@@ -94,10 +92,7 @@ for index, path in enumerate(pd_files):
         for prefix, mask in masks.items():
             record[f"{prefix}_{group}"] = weighted_mean(depletion, group, mask)
     rows.append(record)
-    if (index + 1) % 200 == 0:
-        print(f"    {index + 1}/{len(pd_files)}")
 subjects = pd.DataFrame(rows).dropna()
-print(f"PD baselines: {len(subjects)}")
 
 results = []
 for structure, prefix in STRUCTURES:
@@ -132,4 +127,3 @@ stats["sig"] = stats["p_holm"].map(
     lambda value: "***" if value < 1e-3 else "**" if value < 1e-2 else "*" if value < 0.05 else "ns"
 )
 stats.to_csv(SPATIAL / "fig12_group_stats.csv", index=False)
-print(f"fig12_group_stats.csv {stats.shape}")

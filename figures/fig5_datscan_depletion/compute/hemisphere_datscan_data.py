@@ -8,17 +8,7 @@ import numpy as np
 import pandas as pd
 
 
-REGIONS = [
-    "PuR",
-    "PuC",
-    "PuPV",
-    "PuPD",
-    "PuAV",
-    "PuAD",
-    "Putamen",
-    "Caudate",
-    "Striatum",
-]
+REGIONS = ["Caudate"]
 
 
 def _required_file(path: Path, description: str) -> Path:

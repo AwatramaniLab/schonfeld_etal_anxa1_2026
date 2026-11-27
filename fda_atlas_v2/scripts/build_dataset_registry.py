@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the verified source-dataset registry for atlas v2."""
+"""Build the source-dataset registry.
+
+Run:  python scripts/build_dataset_registry.py
+"""
 
 from __future__ import annotations
 

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Rebuild edge-dependent tables for the strict direct-target FDA atlas."""
+"""Build edge-dependent tables for the direct-target FDA atlas.
+
+Run:  python scripts/rebuild_direct_target_downstream.py
+"""
 
 from __future__ import annotations
 

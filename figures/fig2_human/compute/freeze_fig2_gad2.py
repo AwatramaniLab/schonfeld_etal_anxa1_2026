@@ -75,8 +75,6 @@ def main():
         "slopegraph": slope,
     }
     json.dump(stats, open(FROZEN / "kamath_gad2_stats.json", "w"), indent=1)
-    print(f"  kamath_gad2_percell.parquet: {len(df)} cells x {df.shape[1]} cols")
-    print(f"  stats: kept {stats['n_kept']:,} / excl {stats['n_excl']:,} ({stats['pct_excl']}%); {stats['nd']} donors; DA-score p={stats['da_score_p']:.2e}")
 
 
 if __name__ == "__main__":

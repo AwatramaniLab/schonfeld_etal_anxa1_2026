@@ -56,7 +56,6 @@ usable = np.isfinite(hc_age) & np.isfinite(hc_sex)
 design = np.c_[np.ones(usable.sum()), hc_age[usable], hc_sex[usable]]
 beta = np.linalg.lstsq(design, hc_stack[usable].reshape(usable.sum(), -1), rcond=None)[0].reshape(3, *hc_mean.shape)
 expected_hc = lambda age, sex: beta[0] + beta[1] * age + beta[2] * sex
-print(f"HC reference n={len(hc_patnos)}; age+sex model on {usable.sum()}")
 
 rows = []
 for path in sorted(VISITS.glob("*_suvr.nii.gz")):
@@ -77,7 +76,6 @@ for path in sorted(VISITS.glob("*_suvr.nii.gz")):
         "side": affected_side.get(patno),
     })
 visits = pd.DataFrame(rows)
-print(f"PD visits {len(visits)}; with dominant side {int(visits.side.notna().sum())}")
 
 
 def stage_maps(aligned):
@@ -106,7 +104,6 @@ def stage_maps(aligned):
             expected = expected_hc(mean_age, mean_sex) if np.isfinite(mean_age) and np.isfinite(mean_sex) else hc_mean
             depletion = np.where(expected > 0.15, (expected - total / count) / expected * 100, np.nan).astype(np.float32)
             maps.append((f"{name}|n={count}", depletion))
-            print(f"  [{key}] {name:14s} n={count}")
         output[f"deps_{key}"] = np.array(maps, dtype=object)
         output[f"stages_{key}"] = np.array([label.split("|")[0] for label, _ in maps])
     return output
@@ -115,8 +112,6 @@ def stage_maps(aligned):
 np.savez_compressed(
     SPATIAL / "fig12_staging_all_depmaps.npz", hcm=hc_mean.astype(np.float32), **stage_maps(False)
 )
-print("fig12_staging_all_depmaps.npz")
 np.savez_compressed(
     SPATIAL / "fig12_staging_all_depmaps_hemi.npz", hcm=hc_mean.astype(np.float32), **stage_maps(True)
 )
-print("fig12_staging_all_depmaps_hemi.npz")

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Fig 4 Panel B (main) - Mouse (Gaertner & Oram) projection: 3 driver groups x CP/ACB/OT/Amygdala, cell-weighted row-norm fractions -> centered +/-1 display."""
+"""Figure 4a: mouse (Gaertner and Oram) communication-affinity heatmap.
+
+Run: python figures/fig4_projections/code/panel_B_mouse.py
+"""
 import sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "common"))
 sys.path.insert(0, str(HERE))
-import figio                                              # noqa: E402
-from heatmap import plot_grouped_broad_heatmap, GROUP_COLORS, panel_fig  # noqa: E402
-from fig4_common import load_panel, SIG_NOTE, OUT         # noqa: E402
+import figio
+from heatmap import plot_grouped_broad_heatmap, GROUP_COLORS, panel_fig
+from fig4_common import load_panel, SIG_NOTE, OUT
 
 
 def main():

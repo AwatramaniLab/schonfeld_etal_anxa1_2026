@@ -28,8 +28,6 @@ TRAITS = frozenset(
     }
 )
 
-EXPECTED_DUPLICATE_SYMBOLS = 34
-EXPECTED_DUPLICATE_TRAITS = 8
 RANK_STATUS = frozenset(
     {"ranked", "ineligible", "unavailable", "nonpositive_joint_selectivity"}
 )
@@ -94,13 +92,10 @@ TABLE_CONTRACTS = {
             ),
             "dataset_role": frozenset(
                 {"integrated_da_atlas", "whole_brain_comparator",
-                 "taxonomy_anchor", "focal_da_atlas", "future_primary_atlas",
-                 "regional_brainwide_atlas", "anatomical_breadth_sensitivity"}
+                 "taxonomy_anchor", "focal_da_atlas", "regional_brainwide_atlas"}
             ),
             "rank_role": frozenset(
-                 {"primary_within_da", "primary_brainwide",
-                 "pending_primary_brainwide",
-                 "brainwide_sensitivity_only"}
+                {"primary_within_da", "primary_brainwide"}
             ),
             "checksum_status": frozenset(
                 {"manifest_recorded_content_sha256",
@@ -188,8 +183,7 @@ TABLE_CONTRACTS = {
             "brainwide_status": frozenset(
                 {"estimated", "insufficient_focal_detection",
                  "insufficient_comparator_support", "gene_not_measured_in_axis",
-                 "not_evaluated_ineligible_mapping", "pending_external_brainwide_rna",
-                 "not_estimable_all_donor_axis", "brainwide_axis_unavailable"}
+                 "not_evaluated_ineligible_mapping"}
             ),
         },
     ),
@@ -210,10 +204,8 @@ TABLE_CONTRACTS = {
         {
             "species": SPECIES,
             "trait_id": TRAITS,
-            "method": frozenset(
-                {"leave_target_out", "leave_ld_block_out", "leave_chromosome_out"}
-            ),
-            "analysis_role": frozenset({"primary", "sensitivity"}),
+            "method": frozenset({"leave_target_out"}),
+            "analysis_role": frozenset({"primary"}),
             "status": frozenset(
                 {"estimated", "insufficient_donors", "insufficient_study_support",
                  "unstable_zero_variance",

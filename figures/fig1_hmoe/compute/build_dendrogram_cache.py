@@ -36,7 +36,6 @@ meta = {
 FROZEN.mkdir(parents=True, exist_ok=True)
 with (FROZEN / "hmoe_dendrogram_meta.pkl").open("wb") as handle:
     pickle.dump(meta, handle)
-print(f"tree: {len(meta['leaves'])} leaves, {len(meta['node_to_leaves'])} nodes, excluded {meta['excluded_leaves']}")
 
 mouse = ad.read_h5ad(MOUSE_H5AD)
 y_sub = np.array(mouse.obs["subtype"].astype(str).values)
@@ -45,6 +44,3 @@ save = {"y_sub": y_sub, "gate_keys": np.array(gate_keys, dtype=object)}
 for gate_key in gate_keys:
     save[f"nodes_{gate_key}"] = np.array(model["gates"][gate_key], dtype=object)
 np.savez_compressed(FROZEN / "dendrogram_cellcount_cache.npz", **save)
-n = (FROZEN / "dendrogram_cellcount_cache.npz").stat().st_size
-print(f"cached {len(gate_keys)} gate node-lists + {len(y_sub)} ground-truth labels "
-      f"-> dendrogram_cellcount_cache.npz ({n/1024:.0f} KB)")

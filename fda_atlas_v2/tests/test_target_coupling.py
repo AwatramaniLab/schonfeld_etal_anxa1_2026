@@ -4,36 +4,9 @@ import pytest
 from fda_atlas_v2.contracts import validate_table
 from fda_atlas_v2.target_coupling import (
     estimate_target_trait_coupling,
-    unavailable_rhesus_coupling_rows,
     validate_selectivity_primary_coverage,
     validate_target_coupling_semantics,
 )
-
-
-def test_rhesus_coupling_never_reuses_single_donor_kamath_claims():
-    selectivity = pd.DataFrame(
-        {
-            "species": ["macaque"],
-            "trait_id": ["pd"],
-            "population_id": ["Anxa1"],
-            "target_id": ["HGNC:1"],
-            "eligible": [True],
-            "gene_mapping_status": ["reciprocal_one_to_one_macaque_ortholog"],
-            "within_da_status": ["estimated"],
-            "within_da_focal_n_cells": [1241],
-            "within_da_n_common_donors": [4],
-        }
-    )
-    result = unavailable_rhesus_coupling_rows(
-        selectivity, release_id="development"
-    ).iloc[0]
-    assert result["analysis_partition"] == "allen_hmba_rhesus_control"
-    assert result["n_donors"] == 4
-    assert result["study_donor_counts_json"] == '{"Allen HMBA":4}'
-    assert result["status"] == "unavailable_score"
-    assert result["circularity_status"] == "not_evaluated_target_aware_leaveout"
-    assert "Macaca mulatta" in result["analysis_unit"]
-    assert pd.isna(result["estimate"])
 
 
 def summaries():
@@ -93,7 +66,7 @@ def test_coupling_marks_insufficient_donors_without_inventing_statistics():
 
 def test_coupling_rejects_a_mismatched_leave_out_status():
     frame = summaries()
-    frame["circularity_status"] = "target_chromosome_removed"
+    frame["circularity_status"] = "target_not_removed"
     with pytest.raises(ValueError, match="invalid circularity status"):
         estimate_target_trait_coupling(frame, release_id="r")
 

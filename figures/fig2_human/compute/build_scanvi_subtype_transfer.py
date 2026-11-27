@@ -71,5 +71,3 @@ pred_df.to_csv(FROZEN / "scanvi_subtype_predictions.csv", index=False)
 soft_df = pd.DataFrame(soft.values[n_mouse:], columns=[f"p_{c}" for c in soft.columns])
 soft_df.insert(0, "obs_name", obs_names)
 soft_df.to_csv(FROZEN / "scanvi_subtype_softprobs.csv", index=False)
-print(f"wrote scanvi_subtype_predictions.csv and scanvi_subtype_softprobs.csv: "
-      f"{n_human} cells x {soft.shape[1]} subtypes")

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 5 supplementary panel: DaTscan % depletion by time since motor onset, MNI montage."""
+"""Supplementary Figure 5 panel: DaTscan % depletion by time since motor onset, MNI montage.
+
+Run: python figures/fig5_datscan_depletion/code/panel_staging_time.py
+"""
 from fig5_common import FROZEN, PANELS
 from slice_render import render_montage
 

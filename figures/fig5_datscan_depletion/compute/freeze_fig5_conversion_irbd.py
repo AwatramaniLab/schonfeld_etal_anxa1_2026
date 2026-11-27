@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Freeze the three aggregate iRBD odds ratios plotted in the Figure 5 conversion panel.
 
-Run: python freeze_fig5_conversion_irbd.py
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_conversion_irbd.py
 """
 import json
 import warnings
@@ -63,12 +63,7 @@ result.to_csv(FROZEN / "conversion_generalises_irbd.csv", index=False)
 meta = {
     "n": int(len(data)),
     "events_pd": int(pd.to_numeric(data.event_pd, errors="coerce").fillna(0).sum()),
-    "events_lbd": int(pd.to_numeric(data.event_lbd, errors="coerce").fillna(0).sum()),
     "n_irbd": int(data.enrlrbd.sum()),
-    "events_irbd": int(data.loc[data.enrlrbd == 1, "event_pd"].sum()),
 }
 with open(FROZEN / "conversion_generalises_meta.json", "w") as handle:
     json.dump(meta, handle, indent=2)
-
-print(result.to_string(index=False))
-print(json.dumps(meta, indent=2))

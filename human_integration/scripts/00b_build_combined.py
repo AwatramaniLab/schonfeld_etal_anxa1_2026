@@ -1,4 +1,7 @@
-"""Step 00b - Build the Kamath + Siletti raw-count merge for integration."""
+"""Build the Kamath + Siletti raw-count merge for integration.
+
+Run: python human_integration/scripts/00b_build_combined.py
+"""
 import warnings; warnings.filterwarnings("ignore")
 import os
 from pathlib import Path
@@ -32,7 +35,6 @@ def collapse_dupe_symbols(a):
             else X[:, np.where(names == g)[0][0]] for g in uniq]
     out = ad.AnnData(X=sp.hstack([sp.csc_matrix(c) for c in cols]).tocsr(),
                      obs=a.obs.copy(), var=pd.DataFrame(index=uniq))
-    print(f"      collapsed {a.n_vars} -> {out.n_vars} unique symbols")
     return out
 
 
@@ -45,7 +47,6 @@ def as_counts(a):
 
 
 def main():
-    print("[1/4] load Kamath")
     k = as_counts(ad.read_h5ad(KAMATH)); k = collapse_dupe_symbols(k)
     k.var_names = k.var_names.astype(str).str.upper()
     k.obs["study"] = "Kamath"
@@ -56,9 +57,7 @@ def main():
     k.obs["orig_subtype"] = k.obs["Cell_Type"].astype(str)
     k.obs["kamath_subtype"] = k.obs["Cell_Type"].astype(str)
     k.obs["siletti_subtype"] = "NA"; k.obs["siletti_subcluster"] = "NA"
-    print(f"      Kamath {k.shape}, subtypes={k.obs['kamath_subtype'].nunique()}")
 
-    print("[2/4] load clean 823 Siletti DA (machinery-selected)")
     s = as_counts(ad.read_h5ad(SILETTI))
     s.var_names = s.var_names.astype(str).str.upper(); s = collapse_dupe_symbols(s)
     tmp = s.copy(); sc.pp.normalize_total(tmp, target_sum=1e4); sc.pp.log1p(tmp)
@@ -74,22 +73,16 @@ def main():
     s.obs["kamath_subtype"] = "NA"
     s.obs["siletti_subtype"] = "Siletti_DA"
     s.obs["siletti_subcluster"] = "NA"
-    print(f"      Siletti {s.shape}; provisional family: {dict(pd.Series(fam).value_counts())}")
-    print(f"      region (dissection): {dict(s.obs['region'].value_counts())}")
 
-    print("[3/4] intersect shared symbols + concat")
     shared = k.var_names.intersection(s.var_names)
-    print(f"      shared genes: {len(shared)} (Kamath {k.n_vars}, Siletti {s.n_vars})")
     k = k[:, shared].copy(); s = s[:, shared].copy()
     k.obs = k.obs[KEEP].copy(); s.obs = s.obs[KEEP].copy()
     comb = ad.concat([k, s], join="inner", label="study_src", keys=["Kamath", "Siletti"], index_unique="-")
     comb.layers["counts"] = comb.X.copy()
     comb.obs["study"] = comb.obs["study"].astype("category")
     comb.obs["donor"] = comb.obs["donor"].astype("category")
-    print(f"      combined {comb.shape}; {dict(comb.obs['study'].value_counts())}; donors={comb.obs['donor'].nunique()}")
 
-    print(f"[4/4] write {OUT}")
-    comb.write_h5ad(OUT); print("DONE")
+    comb.write_h5ad(OUT)
 
 
 if __name__ == "__main__":

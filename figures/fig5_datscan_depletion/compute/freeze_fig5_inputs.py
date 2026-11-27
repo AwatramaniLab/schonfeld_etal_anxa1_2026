@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Freeze the SMALL derived inputs that the drive-free code/ render scripts read.
+"""Freeze the staging, voxelwise concordance and paired-comparison inputs of the Figure 5 panels.
 
-Run: PPMI_ROOT=/path/to/authorized/ppmi python freeze_fig5_inputs.py
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_inputs.py
 """
 import os, sys, json, shutil, numpy as np, pandas as pd, warnings; warnings.filterwarnings('ignore')
 from pathlib import Path
@@ -79,7 +79,6 @@ def freeze_rainbows(frame, ds):
     )
     df[df.row == "Overall (dorsal)"].to_csv(FROZEN / "staging_rainbow_matrix.csv", index=False)
     json.dump({"vmin": vmin, "vmax": vmax, "groups": GORD}, open(FROZEN / "staging_rainbow_scale.json", "w"), indent=0)
-    print(f"  staging_rainbow: {df.row.eq('Overall (dorsal)').sum()} cells  scale [{vmin:.0f},{vmax:.0f}]")
 
     ax_h = _load_axes(ds / "fig12_staging_all_depmaps_hemi.npz", frame)
     rows_h = [("MA Overall\n(dorsal)", put_left | caud_left),
@@ -90,33 +89,17 @@ def freeze_rainbows(frame, ds):
     dfh.to_csv(FROZEN / "hemi_rainbow_matrix.csv", index=False)
     json.dump({"vmin": vminh, "vmax": vmaxh, "groups": GORD,
                "row_order": [r for r, _ in rows_h]}, open(FROZEN / "hemi_rainbow_scale.json", "w"), indent=0)
-    print(f"  hemi_rainbow: {len(dfh)} cells  scale [{vminh:.0f},{vmaxh:.0f}]")
 
 
 def _block_boots_mm(mm, nb=500, seed=42):
-    """6mm-block bootstrap indices from explicit mm coordinates (grid-agnostic: 1mm H or FSL 2mm)."""
+    """6 mm block-bootstrap indices from millimetre coordinates."""
     bk = np.floor(mm / 6.0).astype(np.int64); bkey = bk[:, 0] * 100003 + bk[:, 1] * 317 + bk[:, 2]
     ublk = np.unique(bkey); idxblk = [np.where(bkey == b)[0] for b in ublk]; rng = np.random.default_rng(seed)
     return [np.concatenate([idxblk[p] for p in rng.integers(0, len(ublk), len(ublk))]) for _ in range(nb)]
 
 
-def _block_boots(strv, affine, nb=500, seed=42):
-    ijk = np.array(np.where(strv)).T; mm = (affine[:3, :3] @ ijk.T + affine[:3, 3:]).T
-    return _block_boots_mm(mm, nb, seed)
-
-
-def _reduced_curves(frame, strv, dep_full, pvals):
-    """Reduced curves on the 1mm H frame (used by the hemi scatter)."""
-    return _curves_from_arrays(
-        dep_full[strv],
-        {g: frame.noncentered_fields[g][strv] for g in GORD},
-        _block_boots(strv, frame.affine),
-        pvals,
-    )
-
-
 def _curves_from_arrays(dv, ev, boots, pvals):
-    """Return dict of per-group reduced curves (fit endpoints, band xs/lo/hi, decile x/y, rho, p)."""
+    """Return per-group fit endpoints, bootstrap band, Spearman rho and spatial-null p."""
     xs = np.linspace(0, 100, 50); out = {"band_xs": xs}
     for g in GORD:
         e = ev[g]; ok = np.isfinite(e) & np.isfinite(dv); e, d = e[ok], dv[ok]
@@ -128,12 +111,8 @@ def _curves_from_arrays(dv, ev, boots, pvals):
             if len(ee) < 30: continue
             oo = np.argsort(ee); L.append(np.polyval(np.polyfit(100 * np.arange(len(ee)) / max(1, len(ee) - 1), dd[oo], 1), xs))
         L = np.array(L)
-        edg = np.linspace(0, len(e), 11).astype(int)
-        dx = np.array([100 * (edg[k] + edg[k + 1]) / 2 / len(e) for k in range(10)])
-        dy = np.array([de[edg[k]:edg[k + 1]].mean() for k in range(10)])
         out[f"{g}_fit"] = np.polyval(zf, [0, 100])
         out[f"{g}_blo"] = np.percentile(L, 2.5, 0); out[f"{g}_bhi"] = np.percentile(L, 97.5, 0)
-        out[f"{g}_dx"] = dx; out[f"{g}_dy"] = dy
         out[f"{g}_rho"] = np.float64(spearmanr(e, d)[0]); out[f"{g}_p"] = np.float64(pvals[g])
     return out
 
@@ -187,8 +166,6 @@ def freeze_scatter_bilateral(frame, ds):
     pv = _load_smash_pvalues(SMASH_CSV)
     cur = _curves_from_arrays(depF[strv], {g: ENRf[g][strv] for g in GORD}, _block_boots_mm(mm), pv)
     np.savez_compressed(FROZEN / "scatter_bilateral.npz", groups=np.array(GORD), **cur)
-    print(f"  scatter_bilateral (FSL 2mm, n={int(strv.sum())} vox):",
-          {g: f"rho={cur[f'{g}_rho']:+.3f} p={cur[f'{g}_p']:.4f}" for g in GORD})
 
 
 def freeze_delta_passthrough(ds):
@@ -196,32 +173,13 @@ def freeze_delta_passthrough(ds):
     shutil.copy2(src, FROZEN / "delta_stats.csv")
     nsub = int(pd.read_csv(src).n.iloc[0])
     json.dump({"n_baselines": nsub}, open(FROZEN / "delta_meta.json", "w"))
-    print(f"  delta_stats.csv (n={nsub})")
-
-
-def _stamp(frame, ds):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "common"))
-    import freeze_provenance as fp
-    fp.stamp(FROZEN, "fig5_inputs", [
-        Path(__file__).resolve().parent / "projection_fields.py",
-        frame.locked_bins_path,
-        frame.annotation_path,
-        frame.fsl_2mm_path,
-        SMASH_CSV,
-        ds / "fig12_staging_all_depmaps.npz",
-        ds / "fig12_staging_all_depmaps_hemi.npz",
-        ds / "fig12_group_stats.csv",
-    ])
 
 
 if __name__ == "__main__":
     FROZEN.mkdir(parents=True, exist_ok=True)
     ppmi_root = _required_ppmi_root()
     ds = ppmi_root / "derived/datscan_spatial"
-    print("[frame] build HMBA fields from shared Figure 4 arm2 locked bins ...", flush=True)
     frame = build_hmba_projection_frame(ppmi_root)
     freeze_rainbows(frame, ds)
     freeze_scatter_bilateral(frame, ds)
     freeze_delta_passthrough(ds)
-    _stamp(frame, ds)
-    print("done (projection group).")

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 5 panel: Anxa1-territory DAT by genetic group in pre-symptomatic prodromal participants."""
+"""Figure 5 panel: Anxa1-territory DAT by genetic group in prodromal participants and healthy controls.
+
+Run: python figures/fig5_datscan_depletion/code/panel_genetics_driver.py
+"""
 import pandas as pd
 import matplotlib.pyplot as plt
 from fig5_common import figio, FROZEN, PANELS

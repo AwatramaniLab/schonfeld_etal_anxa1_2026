@@ -35,57 +35,13 @@ def family_of(subtype):
     return "Unknown"
 
 
-def intra_family_r(projection, subtypes):
-    families = {"Sox6": [], "Calb1": []}
-    for i, s in enumerate(subtypes):
-        for fam in families:
-            if s.startswith(fam):
-                families[fam].append(i)
-                break
-    corr = np.corrcoef(projection)
-    fam_rs = []
-    for idxs in families.values():
-        if len(idxs) >= 2:
-            fam_corr = corr[np.ix_(idxs, idxs)]
-            upper = fam_corr[np.triu_indices_from(fam_corr, k=1)]
-            upper = upper[~np.isnan(upper)]
-            if len(upper) > 0:
-                fam_rs.append(upper.mean())
-    return np.mean(fam_rs) if fam_rs else 0.0
-
-
-def reconstruction_candidates(S_mat, W, R_mat, subtypes, intra_r=intra_family_r):
-    n_factors = S_mat.shape[1]
-    S, M = S_mat.shape[0], R_mat.shape[0]
-    factor_cvs = np.zeros(n_factors)
-    for r in range(n_factors):
-        vals = S_mat[:, r]
-        if vals.mean() > 1e-8:
-            factor_cvs[r] = vals.std() / vals.mean()
-    candidates = []
-    proj_full = S_mat @ np.diag(W) @ R_mat.T
-    candidates.append(("full", intra_r(proj_full, subtypes), proj_full))
-    nonzero_cvs = factor_cvs[factor_cvs > 0.01]
-    if len(nonzero_cvs) > 0:
-        diff_mask = factor_cvs >= np.median(nonzero_cvs)
-        proj_diff = np.zeros((S, M))
-        for r in range(n_factors):
-            if diff_mask[r]:
-                proj_diff += W[r] * np.outer(S_mat[:, r], R_mat[:, r])
-        candidates.append((f"differential ({int(diff_mask.sum())} factors)",
-                           intra_r(proj_diff, subtypes), proj_diff))
-    for alpha in [2, 3]:
-        proj_sharp = ((S_mat * W[None, :]) ** alpha) @ R_mat.T
-        candidates.append((f"sharp_a{alpha}", intra_r(proj_sharp, subtypes), proj_sharp))
-    for topk in [3, 5]:
-        proj_topk = np.zeros((S, M))
-        for i in range(S):
-            sw = S_mat[i, :] * W
-            for fi in np.argsort(sw)[-topk:][::-1]:
-                proj_topk[i] += sw[fi] * R_mat[:, fi]
-        candidates.append((f"top{topk}", intra_r(proj_topk, subtypes), proj_topk))
-    candidates.sort(key=lambda x: x[1])
-    return candidates, factor_cvs
+def top_components(S_mat, W, R_mat, k=3):
+    proj = np.zeros((S_mat.shape[0], R_mat.shape[0]))
+    for i in range(S_mat.shape[0]):
+        sw = S_mat[i, :] * W
+        for fi in np.argsort(sw)[-k:][::-1]:
+            proj[i] += sw[fi] * R_mat[:, fi]
+    return proj
 
 
 def blend_family(projection_norm, idxs, fam_tensor, fam_rank, seed):
@@ -163,14 +119,10 @@ def fit_factors(T, n_factors, l1_receiver, seed):
 
 
 def run_parafac_pipeline(T, subtypes, n_factors=20, l1_receiver=0.05, seed=42):
-    S_mat, R_mat, W, LR_mat = fit_factors(T, n_factors, l1_receiver, seed)
-    candidates, factor_cvs = reconstruction_candidates(S_mat, W, R_mat, subtypes)
-    best_name, _, best_proj = candidates[0]
-    projection_norm = best_proj / np.maximum(best_proj.sum(axis=1, keepdims=True), 1e-10)
-    projection_norm = hierarchical_recon(T, projection_norm, subtypes, seed)
-    factors = {"sender": S_mat, "receiver": R_mat, "lr": LR_mat, "weights": W,
-               "factor_cvs": factor_cvs, "method": best_name + "+hierarchical"}
-    return projection_norm, factors
+    S_mat, R_mat, W, _ = fit_factors(T, n_factors, l1_receiver, seed)
+    proj = top_components(S_mat, W, R_mat)
+    projection_norm = proj / np.maximum(proj.sum(axis=1, keepdims=True), 1e-10)
+    return hierarchical_recon(T, projection_norm, subtypes, seed)
 
 
 def aggregate_to_regions(projection_norm, subtypes, bin_meta):
@@ -180,8 +132,4 @@ def aggregate_to_regions(projection_norm, subtypes, bin_meta):
     for j, reg in enumerate(unique_regions):
         region_proj[:, j] = projection_norm[:, regions == reg].mean(axis=1)
     region_norm = region_proj / np.maximum(region_proj.sum(axis=1, keepdims=True), 1e-10)
-    region_df = pd.DataFrame(region_norm, index=subtypes, columns=unique_regions)
-    row_means = region_norm.mean(axis=1, keepdims=True)
-    row_stds = np.maximum(region_norm.std(axis=1, keepdims=True), 1e-10)
-    region_z = pd.DataFrame((region_norm - row_means) / row_stds, index=subtypes, columns=unique_regions)
-    return region_df, region_z
+    return pd.DataFrame(region_norm, index=subtypes, columns=unique_regions)

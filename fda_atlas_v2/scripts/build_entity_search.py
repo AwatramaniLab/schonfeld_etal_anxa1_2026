@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the compact public search index for genes, drugs, and products."""
+"""Build the compact public search index for genes, drugs, and products.
+
+Run:  python scripts/build_entity_search.py
+"""
 
 from __future__ import annotations
 

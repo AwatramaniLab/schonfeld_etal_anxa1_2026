@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Freeze the small 2D arrays drawn by the three DaTscan montage panels.
 
-Run: PPMI_ROOT=/path/to/ppmi python compute/freeze_fig5_slices.py
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_slices.py
 """
 import glob
 import os
@@ -29,16 +29,8 @@ T1_1MM = PPMI / "derived" / "av133_spatial" / "mni152_fsl_1mm.nii.gz"
 FROZEN = Path(__file__).resolve().parent.parent / "frozen"
 FROZEN.mkdir(exist_ok=True)
 
-aff = nib.load(FSL).affine
 osgk = image.resample_to_img(OUT / "osgk_striatum.nii.gz", FSL, interpolation='nearest').get_fdata().astype(int)
 STR2 = osgk > 0
-_absx = lambda m: np.abs(aff[0,0]*np.argwhere(m)[:,0]+aff[0,3]).mean()
-labs = {l:_absx(osgk==l) for l in (1,2,3) if (osgk==l).any()}
-CAUD = osgk == min(labs, key=labs.get); PUT = osgk == max(labs, key=labs.get)
-POST = PUT.copy(); ANT = PUT.copy(); ym = np.median([aff[1,1]*j+aff[1,3] for j in np.argwhere(PUT)[:,1]])
-for j in range(osgk.shape[1]):
-    if aff[1,1]*j+aff[1,3] >= ym: POST[:, j, :] = False
-    else: ANT[:, j, :] = False
 
 def build_masks(fsl_path, t1_path, labels):
     aff2 = nib.load(fsl_path).affine
@@ -119,7 +111,7 @@ crop = build_masks(FSL, T1_1MM, osgk)
 
 
 def build_frozen(res, title, out_name, colorbar_label='% depletion (PD vs HC)', pct=(5, 95)):
-    """Replicate the locked renderer's construction and freeze only the drawn 2D arrays."""
+    """Freeze the 2D arrays drawn by the montage renderer."""
     mni1, aff2, ref1, STR1 = crop['mni'], crop['aff2'], crop['ref1'], crop['STR1']
     (X0, X1), (Y0, Y1), (Z0, Z1) = crop['X'], crop['Y'], crop['Zc']
     zs, ys, zmm, ymm = crop['zs'], crop['ys'], crop['zmm'], crop['ymm']
@@ -158,8 +150,6 @@ def build_frozen(res, title, out_name, colorbar_label='% depletion (PD vs HC)', 
         vmin=np.float32(vmin), vmax=np.float32(vmax), pct=np.array(pct, int),
         title=np.array(title), colorbar_label=np.array(colorbar_label),
     )
-    sz = (FROZEN / out_name).stat().st_size / 1024
-    print(f"  wrote {out_name}  ({sz:.0f} KB)  ns={ns} NC={NC} vmin={vmin:.1f} vmax={vmax:.1f} bgshape={bg_ax.shape[1:]}")
 
 
 coh = pd.read_csv(PPMI / "derived" / "datscan_recon_cohort.csv"); coh['PATNO'] = coh.PATNO.astype(int)
@@ -176,22 +166,18 @@ _ok = np.isfinite(hc_age) & np.isfinite(hc_sex)
 _X = np.c_[np.ones(_ok.sum()), hc_age[_ok], hc_sex[_ok]]
 _beta = np.linalg.lstsq(_X, HCstack[_ok].reshape(_ok.sum(), -1), rcond=None)[0].reshape(3, *hcm.shape)
 expected_hc = lambda age, sex: _beta[0] + _beta[1] * age + _beta[2] * sex
-print(f"HC reference n={len(HCids)}; age+sex model on {_ok.sum()}")
 
 
-print("\n[final_depletion]")
 dep = nib.load(OUT / "datscan_pct_depletion.nii.gz").get_fdata()
 dep = np.where(STR2, dep, np.nan)
 PDall = set(coh[coh.cohort == "Parkinson's Disease"].PATNO)
 n_pd = sum(1 for f in glob.glob(str(VOL / "*_suvr.nii.gz"))
            if int(os.path.basename(f).split('_')[0]) in PDall)
-print(f"  n = {len(HCids)} HC / {n_pd} PD (baseline registered volumes)")
 res_final = [dict(stage="PD vs HC", n=f"{len(HCids)}/{n_pd}", dep=dep)]
 build_frozen(res_final, "DaTscan PD-vs-HC dopamine depletion (age+sex adj, FP-CIT/MNI152)",
              "slices_final_depletion.npz")
 
 
-print("\n[genetics_spatial]")
 PDset = set(coh[(coh.cohort == "Parkinson's Disease") & coh.in_xing_sbr].PATNO)
 pdids = [int(os.path.basename(f).split('_')[0]) for f in glob.glob(str(VOL / "*_suvr.nii.gz"))
          if int(os.path.basename(f).split('_')[0]) in PDset]
@@ -213,17 +199,14 @@ for name, sel, color in groups:
     exp = expected_hc(ma, ms) if np.isfinite(ma) else hcm
     d = np.where(exp > 0.15, (exp - np.mean(vols, 0)) / exp * 100, np.nan)
     res_gen.append(dict(stage=name, n=len(vols), dep=d, color=color))
-    print(f"  {name} (n={len(vols)}, age {ma:.1f})")
 build_frozen(res_gen, "DaTscan final depletion by genotype (idiopathic / LRRK2 / GBA, age+sex adj, FP-CIT/MNI)",
              "slices_genetics_spatial.npz")
 
 
-print("\n[staging_time]")
 YRS_ORDER = list(TIME_ORDER)
 chosen = select_visits(visit_candidates(PPMI))
 chosen = chosen.assign(path=[LVOL / f"{row.PATNO}_{row.date}_suvr.nii.gz" for row in chosen.itertuples()])
 proc_df = chosen[[path.is_file() for path in chosen.path]]
-print(f"  selected {len(chosen)} visits; {len(proc_df)} registered volumes available")
 
 res_stg = []
 for name in YRS_ORDER:
@@ -239,7 +222,5 @@ for name in YRS_ORDER:
     expected = expected_hc(mean_age, mean_sex) if np.isfinite(mean_age) and np.isfinite(mean_sex) else hcm
     depletion = np.where(expected > 0.15, (expected - np.mean(volumes, axis=0)) / expected * 100, np.nan)
     res_stg.append({'stage': name, 'n': len(volumes), 'dep': depletion})
-for r in res_stg: print(f"  {r['stage']:8s} n={r['n']:3d}")
 build_frozen(res_stg, "DaTscan depletion by TIME since onset (longitudinal, age+sex adj, FP-CIT/MNI)",
              "slices_staging_time.npz")
-print("\nDONE")

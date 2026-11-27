@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refit the Kraft projection on the LIANA-consensus pairs, fold the Slide-tags spatial sub-bins onto it, and write the zone display matrix and the anchored sub-bin masses under work/kraft/.
+"""Fit the Kraft Slide-tags projection, fold the spatial sub-bins onto it, and write the zone matrix and the anchored sub-bin masses under work/kraft/.
 
 Run: M2H_SOURCE_ROOT=/path/to/source-workspace M2H_DATA_ROOT=/path/to/atlas-data python kraft_spatialbins.py
 """
@@ -23,7 +23,6 @@ ZC = [f"Z{z}" for z in ZONES]
 
 
 def cell_receptors(receptors):
-    u2i = {r: i for i, r in enumerate(receptors)}
     parts = []
     for path in kraft_paths():
         a = ad.read_h5ad(path)
@@ -117,9 +116,6 @@ def main():
     Ap = np.linalg.pinv(A)
     folded = np.clip(((rows / norm_k)[:, :, None] * sl.T[None, :, :]
                       ).reshape(rows.shape[0], Kn * Sn) @ Ap.T, 0, None)
-    np.savez(d / "liana_foldin_factors.npz", R=folded, S=S, LR=LR, W=W, bz=bz,
-             ncl=ncl, ligand=lr["ligand_gene"].to_numpy(),
-             receptor=lr["receptor_gene"].to_numpy(), subtypes=np.array(sub))
     sw = S * W
     top3 = np.zeros((Sn, folded.shape[0]))
     for i in range(Sn):
@@ -135,9 +131,9 @@ def main():
     P = hierarchical_recon(Tsub, top3, sub, SEED)
     proj = pd.DataFrame(P, index=sub, columns=[f"bin_{i}" for i in range(len(bz))])
     zone_proj, mass = anchored_mass(proj, bz, ncl)
-    zone_proj.to_csv(d / "projection_matrix_spatialbins_liana_hier.tsv", sep="\t")
-    mass.to_csv(d / "anchored_mass_liana_hier.tsv", sep="\t")
-    pd.DataFrame({"zone": bz, "ncells": ncl.astype(int)}).to_csv(d / "anchored_bins_liana.csv", index=False)
+    zone_proj.to_csv(d / "projection_matrix_zones.tsv", sep="\t")
+    mass.to_csv(d / "anchored_mass.tsv", sep="\t")
+    pd.DataFrame({"zone": bz, "ncells": ncl.astype(int)}).to_csv(d / "anchored_bins.csv", index=False)
 
 
 if __name__ == "__main__":

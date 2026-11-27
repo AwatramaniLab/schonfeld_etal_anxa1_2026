@@ -1,4 +1,7 @@
-"""Step 01 - scCRAFT integration of the Kamath + Siletti human DA atlas."""
+"""Integrate the Kamath + Siletti human DA atlas with scCRAFT.
+
+Run: python human_integration/scripts/01_integrate.py
+"""
 import warnings; warnings.filterwarnings("ignore")
 from pathlib import Path
 import numpy as np, scanpy as sc, torch, anndata as ad
@@ -22,7 +25,6 @@ def main():
     tech = np.array([g.upper().startswith(("MT-", "MT."))
                      or (g.upper().startswith(("RPS", "RPL"))
                          and not g.upper().startswith(("RPS6K", "RPSA"))) for g in vn])
-    print(f"barring {int(tech.sum())} mito/ribosomal genes from HVG pool (kept in object)")
 
     sc.pp.normalize_per_cell(a, counts_per_cell_after=1e4)
     sc.pp.log1p(a)
@@ -40,8 +42,6 @@ def main():
     out.obsm["X_scCRAFT"] = pca.transform(Z)[:, :50].astype(np.float32)
     out.uns["pca_var_ratio"] = pca.explained_variance_ratio_.astype(np.float32)
     out.write_h5ad(DATA/"sccraft_s42.h5ad")
-    print(f"DONE -> {DATA/'sccraft_s42.h5ad'}  "
-          f"latent {Z.shape}, 50 PCs = {pca.explained_variance_ratio_[:50].sum():.3f} var")
 
 
 if __name__ == "__main__":

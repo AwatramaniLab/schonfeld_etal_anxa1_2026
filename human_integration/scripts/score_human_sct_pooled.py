@@ -1,11 +1,13 @@
 #!/usr/bin/env python
-"""Score the 11 DopaBase Human scDRS traits with the deployed SCT workflow."""
+"""Score the 11 DopaBase Human scDRS traits on pooled per-study SCT corrected counts.
+
+Run: python human_integration/scripts/score_human_sct_pooled.py --sct-root <dir> --gene-set-dir <dir> --browser-h5ad <h5ad> --output <parquet>
+"""
 from __future__ import annotations
 
 import argparse
 import os
 import tempfile
-import time
 from pathlib import Path
 
 import numpy as np
@@ -137,7 +139,6 @@ def _dense_pool(
             stop = min(start + 512, matrix.shape[0])
             dense[offset + start : offset + stop] = matrix[start:stop, columns].toarray()
         offset += matrix.shape[0]
-        print(f"  {study}: {matrix.shape[0]} cells x {matrix.shape[1]} genes", flush=True)
 
     return dense, cells
 
@@ -225,7 +226,6 @@ def main() -> None:
     common_genes = [gene for gene in labels["Kamath"][0] if gene in siletti_genes]
     if not common_genes:
         raise ValueError("Kamath and Siletti SCT inputs have no shared genes")
-    print(f"  gene intersection: {len(common_genes)}", flush=True)
 
     pool_x, cells = _dense_pool(args.sct_root, labels, common_genes)
     expected_studies = [
@@ -240,7 +240,6 @@ def main() -> None:
         obs=pd.DataFrame(index=pd.Index(cells)),
         var=pd.DataFrame(index=pd.Index(common_genes)),
     )
-    print(f"  pooled: {pool.n_obs} cells x {pool.n_vars} genes (dense float32)", flush=True)
 
     donor_dummies = pd.get_dummies(donor, prefix="donor", drop_first=True).astype(float)
     covariates = pd.concat(
@@ -250,18 +249,11 @@ def main() -> None:
         ],
         axis=1,
     )
-    print(
-        "  covariates: const + n_genes + "
-        f"{donor_dummies.shape[1]} donor indicators ({donor.nunique()} donors)",
-        flush=True,
-    )
 
     scdrs.preprocess(pool, cov=covariates, n_mean_bin=20, n_var_bin=20, copy=False)
-    print("  preprocessing complete", flush=True)
 
     scores = pd.DataFrame(index=pool.obs_names)
     for trait in TRAITS:
-        started = time.time()
         gene_set_path = args.gene_set_dir / f"{trait}.gs"
         if not gene_set_path.is_file():
             raise FileNotFoundError(gene_set_path)
@@ -288,10 +280,6 @@ def main() -> None:
         )
         scores[f"scdrs_{trait}_norm_score"] = frame["norm_score"].astype(np.float32)
         scores[f"scdrs_{trait}_zscore"] = frame["zscore"].astype(np.float32)
-        print(
-            f"  {trait}: {len(genes)} genes, {time.time() - started:.0f}s",
-            flush=True,
-        )
 
     scores = scores.reindex(browser_index)
     if not np.isfinite(scores.to_numpy()).all():
@@ -299,7 +287,7 @@ def main() -> None:
     scores.insert(0, "study", metadata["study"].astype(str).to_numpy())
     scores.insert(0, "condition", metadata["disease_status"].astype(str).to_numpy())
     _atomic_parquet(scores, args.output, args.overwrite)
-    print(f"  wrote {args.output.resolve()}: {scores.shape}", flush=True)
+    print(f"wrote {args.output.resolve()}")
 
 
 if __name__ == "__main__":

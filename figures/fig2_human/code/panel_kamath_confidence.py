@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 (supp) - HMoE per-cell confidence on Kamath DA neurons (3 panels)."""
+"""Figure 2 (supp) - HMoE per-cell confidence on Kamath DA neurons (3 panels).
+
+Run: python panel_kamath_confidence.py
+"""
 import sys
 from pathlib import Path
 
@@ -65,7 +68,6 @@ def main():
     conf = df["confidence"].to_numpy()
     sub = df["pred_subtype"].astype(str).to_numpy()
     obs_names = df["obs_name"].to_numpy()
-    n = len(df)
 
     soft = pd.read_parquet(FROZEN / "kamath_hmoe_softprobs.parquet").set_index("obs_name")
     soft = soft.reindex(obs_names)
@@ -141,7 +143,6 @@ def main():
     roman_label(ax, "iii.")
 
     figio.save_panel(fig, OUT / "kamath_hmoe_confidence")
-    print(f"  -> kamath_hmoe_confidence  ({n:,} cells)")
 
 
 if __name__ == "__main__":

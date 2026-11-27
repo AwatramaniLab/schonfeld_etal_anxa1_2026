@@ -298,7 +298,7 @@
     "license_url": "https://github.com/theochem/B3DB/blob/master/LICENSE",
     "license_scope": "database",
     "reuse_status": "open_license",
-    "used_for": "rank-inert drug-grain measured and curated BBB evidence",
+    "used_for": "drug-grain measured and curated BBB evidence",
     "release_tables": ["drug_target_trait_contexts"],
     "affects_dual_selectivity_rank": false,
     "availability_status": "available"

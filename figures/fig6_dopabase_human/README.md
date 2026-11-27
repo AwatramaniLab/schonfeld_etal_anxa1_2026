@@ -26,7 +26,7 @@ make fig6
 | --- | --- |
 | `compute/capture_states.py` | full-window PNG captures and `capture_manifest.json` under `frozen/`, taken with Playwright from a running DopaBase Human server (`--url`, default `http://127.0.0.1:5012/app`) |
 | `compute/capture_dossier_tall.py` | CACNA1G dossier capture in a 1680x2600 viewport (`--url`, same default) |
-| `compute/verify_scdrs_panel.py` | disease-score heatmap matrix recomputed from the browser H5AD given by `--h5ad` or `DOPABASE_BROWSER_H5AD` |
+| `compute/scdrs_heatmap.py` | scDRS heatmap values and significance stars from the browser H5AD given by `--h5ad` or `DOPABASE_BROWSER_H5AD` |
 
 `config/scdrs_traits.yaml` holds the trait order and labels of the deployed
 atlas.
@@ -35,7 +35,7 @@ atlas.
 python figures/fig6_dopabase_human/compute/capture_states.py
 python figures/fig6_dopabase_human/compute/capture_dossier_tall.py
 DOPABASE_BROWSER_H5AD=/path/to/browser.h5ad \
-  python figures/fig6_dopabase_human/compute/verify_scdrs_panel.py
+  python figures/fig6_dopabase_human/compute/scdrs_heatmap.py
 ```
 
 ## Pinned deployment

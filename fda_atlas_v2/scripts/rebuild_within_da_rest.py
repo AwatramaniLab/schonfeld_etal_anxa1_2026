@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recompute the within-DA selectivity axis as focal-vs-POOLED-rest-of-DA for every focal population and splice it into the target-population-selectivity table.
+"""Compute the within-DA selectivity axis, focal population versus pooled rest of DA.
 
 Run:  python scripts/rebuild_within_da_rest.py
 """
@@ -230,10 +230,8 @@ if __name__ == "__main__":
         type=Path,
         default=SHIPPED,
         help=(
-            "table supplying the (species, population, target) row skeleton; only its "
-            "shape and brainwide_* columns are used, every within_da_* column is "
-            "recomputed. Point this at the 22-population strict grid, not at a table "
-            "produced by the axis-registry route, which covers fewer populations."
+            "table supplying the species, population and target rows and the "
+            "brainwide columns; every within_da column is recomputed"
         ),
     )
     parser.add_argument("--output", type=Path, default=OUTPUT)

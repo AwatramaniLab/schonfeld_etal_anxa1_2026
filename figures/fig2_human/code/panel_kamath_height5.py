@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 - Kamath Height=5 partition UMAP (ALL DA cells)."""
+"""Figure 2 - Kamath Height=5 partition UMAP (all DA cells).
+
+Run: python panel_kamath_height5.py
+"""
 import json
 import sys
 from collections import Counter
@@ -71,7 +74,6 @@ def main():
 
     fig.tight_layout()
     figio.save_panel(fig, OUT / "height_5", pad_inches=0.1)
-    print(f"  -> height_5  ({n:,} cells)")
 
 
 if __name__ == "__main__":

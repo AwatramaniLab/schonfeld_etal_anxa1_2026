@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the DrugCentral target activity release tables."""
+"""Build the DrugCentral target activity release tables.
+
+Run:  python scripts/build_drug_target_activity_release.py
+"""
 
 from __future__ import annotations
 
@@ -25,7 +28,7 @@ from fda_atlas_v2.contracts import validate_table  # noqa: E402
 
 
 DEFAULT_RELEASE = ROOT / "release/development"
-DEFAULT_LEGACY_MANIFEST = (
+DEFAULT_TARGET_REGISTRY_MANIFEST = (
     Path(os.environ.get("DOPABASE_SOURCE_ROOT", ROOT.parent))
     / "results/fda_scdrs_targets_comprehensive"
     / "fda_comprehensive_target_registry_manifest.json"
@@ -54,12 +57,12 @@ def atomic_json(payload: dict, path: Path) -> None:
 
 def build(args: argparse.Namespace) -> None:
     release_dir = args.release_dir.expanduser().resolve()
-    legacy_manifest_path = args.legacy_manifest.expanduser().resolve()
-    legacy_manifest = json.loads(legacy_manifest_path.read_text())
-    source_record = legacy_manifest["inputs"]["drugcentral"]
+    registry_manifest_path = args.target_registry_manifest.expanduser().resolve()
+    registry_manifest = json.loads(registry_manifest_path.read_text())
+    source_record = registry_manifest["inputs"]["drugcentral"]
     source_path = Path(source_record["path"]).expanduser().resolve()
     if sha256(source_path) != source_record["sha256"]:
-        raise ValueError("pinned DrugCentral source hash differs from legacy manifest")
+        raise ValueError("pinned DrugCentral source hash differs from target registry manifest")
     paths = {
         "moiety_edges": release_dir / "drug_target_edges.parquet",
         "substance_edges": release_dir / "regulatory_substance_target_evidence.parquet",
@@ -122,9 +125,9 @@ def build(args: argparse.Namespace) -> None:
                 "sha256": sha256(source_path),
                 "bytes": source_path.stat().st_size,
             },
-            "legacy_manifest": {
-                "path": str(legacy_manifest_path),
-                "sha256": sha256(legacy_manifest_path),
+            "target_registry_manifest": {
+                "path": str(registry_manifest_path),
+                "sha256": sha256(registry_manifest_path),
             },
             **{
                 name: {"path": str(path), "sha256": sha256(path)}
@@ -157,6 +160,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE)
     parser.add_argument("--release-id", default="development")
-    parser.add_argument("--legacy-manifest", type=Path, default=DEFAULT_LEGACY_MANIFEST)
+    parser.add_argument("--target-registry-manifest", type=Path, default=DEFAULT_TARGET_REGISTRY_MANIFEST)
     parser.add_argument("--overwrite", action="store_true")
     build(parser.parse_args())

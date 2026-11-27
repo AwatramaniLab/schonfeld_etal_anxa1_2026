@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Shared paths, fonts, and crop helpers for the Figure 6 render scripts."""
-import json
 import sys
 from pathlib import Path
 
@@ -26,13 +25,7 @@ def _find_common():
 _COMMON = _find_common()
 if _COMMON is not None:
     sys.path.insert(0, str(_COMMON))
-try:
-    import figio  # noqa: F401
-    HAVE_FIGIO = True
-except Exception as _exc:                            # noqa: BLE001
-    print(f"WARNING: figio not importable ({_exc}); labels will NOT be Helvetica. "
-          f"searched from {FIGDIR}")
-    HAVE_FIGIO = False
+import figio  # noqa: F401
 
 MM_PER_IN = 25.4
 def _capture_dsf(default=4):
@@ -45,40 +38,8 @@ def _capture_dsf(default=4):
 
 
 DSF = _capture_dsf()
-APP_FONT_PX = 14.0
-MIN_PT = 7.0
 
 PANEL_DPI = 700
-
-_manifest = None
-
-
-def manifest():
-    global _manifest
-    if _manifest is None:
-        _manifest = json.loads((FROZEN / "capture_manifest.json").read_text())
-    return _manifest
-
-
-def regions(state, kind=None):
-    """Recorded bounding boxes (CSS px) for a captured state."""
-    geo = manifest()["states"][state]["geometry"]
-    return [g for g in geo if kind is None or g["kind"] == kind]
-
-
-def max_panel_mm(crop_w_css, css_px=APP_FONT_PX, min_pt=MIN_PT):
-    """Largest printed width (mm) at which `css_px` app text still reaches min_pt."""
-    return min_pt * crop_w_css / css_px / 72 * MM_PER_IN
-
-
-def printed_pt(crop_w_css, panel_mm, css_px=APP_FONT_PX):
-    return css_px / crop_w_css * (panel_mm / MM_PER_IN) * 72
-
-
-def required_dpi(png, panel_mm):
-    """Dpi needed to embed `png` at native resolution when placed `panel_mm` wide."""
-    im = Image.open(PANELS / f"{png}.png")
-    return im.width / (panel_mm / MM_PER_IN)
 
 
 def crop(state, box, name, panel_mm=None):
@@ -97,19 +58,5 @@ def crop(state, box, name, panel_mm=None):
                              Image.LANCZOS)
     p = PANELS / f"{name}.png"
     out.save(p)
-    note = ""
-    if panel_mm:
-        pt = printed_pt(box[2], panel_mm)
-        note = f" | at {panel_mm}mm app text = {pt:.1f}pt" + ("" if pt >= MIN_PT else "  *** BELOW 7pt ***")
-    print(f"  {name:26s} {out.width}x{out.height}px  (crop {box[2]}x{box[3]} css, "
-          f"legible to {max_panel_mm(box[2]):.0f}mm){note}")
+    print(f"  wrote {p.name}")
     return out
-
-
-def union(boxes, pad=8):
-    """Bounding box (x, y, w, h) enclosing recorded regions, padded."""
-    x0 = min(b["x"] for b in boxes) - pad
-    y0 = min(b["y"] for b in boxes) - pad
-    x1 = max(b["x"] + b["w"] for b in boxes) + pad
-    y1 = max(b["y"] + b["h"] for b in boxes) + pad
-    return (x0, y0, x1 - x0, y1 - y0)

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the regulatory identity and active-moiety release tables."""
+"""Build the regulatory identity and active-moiety release tables.
+
+Run:  python scripts/build_gsrs_identity_release.py
+"""
 
 from __future__ import annotations
 

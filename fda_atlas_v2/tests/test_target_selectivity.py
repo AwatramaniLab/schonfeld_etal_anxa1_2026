@@ -4,11 +4,7 @@ import pandas as pd
 from fda_atlas_v2.target_selectivity import (
     assemble_target_population_selectivity,
     build_target_gene_registry,
-    combine_target_evidence_universe,
-    validate_axis_identity,
-    validate_selected_trait_populations,
 )
-from fda_atlas_v2.contracts import TRAITS
 
 
 def _axis(gene_effects):
@@ -157,76 +153,3 @@ def test_macaque_registry_requires_reciprocal_one_to_one_mapping_for_rank():
     ) == {
         "ineligible"
     }
-
-
-def test_axis_identity_refuses_cross_dataset_or_cross_population_reuse():
-    axis = _axis({"A": 1.0}).assign(
-        release_id="development",
-        species="human",
-        focal_population_id="Sox6:Tafa1",
-        axis_id="within_da",
-        dataset_id="kamath_da",
-    )
-    validate_axis_identity(
-        axis,
-        release_id="development",
-        species="human",
-        population_id="Sox6:Tafa1",
-        axis_id="within_da",
-        dataset_id="kamath_da",
-    )
-    with np.testing.assert_raises_regex(ValueError, "dataset_id"):
-        validate_axis_identity(
-            axis,
-            release_id="development",
-            species="human",
-            population_id="Sox6:Tafa1",
-            axis_id="within_da",
-            dataset_id="allen_whb",
-        )
-
-
-def test_target_universe_retains_substance_only_and_moiety_only_targets():
-    moiety = pd.DataFrame(
-        {"target_id": ["HGNC:1", "HGNC:2"], "human_gene": ["A", "B"]}
-    )
-    substance = pd.DataFrame(
-        {"target_id": ["HGNC:1", "HGNC:3"], "human_gene": ["A", "C"]}
-    )
-    universe = combine_target_evidence_universe(moiety, substance).set_index(
-        "target_id"
-    )
-    assert set(universe.index) == {"HGNC:1", "HGNC:2", "HGNC:3"}
-    assert universe.loc["HGNC:1", "target_evidence_grains"] == "moiety|substance"
-    assert universe.loc["HGNC:2", "target_evidence_grains"] == "moiety"
-    assert universe.loc["HGNC:3", "target_evidence_grains"] == "substance"
-
-
-def test_trait_population_selection_preserves_lead_sets_with_one_default_leader():
-    candidates = pd.DataFrame(
-        {
-            "trait_id": list(TRAITS),
-            "hierarchy_level": ["leaf"] * len(TRAITS),
-            "population_id": ["Sox6:Tafa1"] * len(TRAITS),
-            "selected_resolution": [True] * len(TRAITS),
-            "bridge_available": [True] * len(TRAITS),
-            "default_leader": [True] * len(TRAITS),
-        }
-    )
-    selected = validate_selected_trait_populations(candidates, species="human")
-    assert len(selected) == 11
-
-    lead_set = candidates.iloc[[0]].copy()
-    lead_set["population_id"] = "Sox6:Vcan"
-    lead_set["default_leader"] = False
-    selected = validate_selected_trait_populations(
-        pd.concat([candidates, lead_set], ignore_index=True), species="human"
-    )
-    assert len(selected) == 12
-
-    second_leader = lead_set.copy()
-    second_leader["default_leader"] = True
-    with np.testing.assert_raises_regex(ValueError, "exactly one default leader"):
-        validate_selected_trait_populations(
-            pd.concat([candidates, second_leader], ignore_index=True), species="human"
-        )

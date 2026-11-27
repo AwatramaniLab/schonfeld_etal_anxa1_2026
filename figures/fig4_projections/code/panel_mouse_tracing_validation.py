@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 4 mouse Panel C tracing validation."""
+"""Figure 4c: mouse tracing validation.
+
+Run: python figures/fig4_projections/code/panel_mouse_tracing_validation.py
+"""
 import sys
 from pathlib import Path
 
@@ -7,7 +10,7 @@ import fitz
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from fig4_common import FROZEN, OUT  # noqa: E402
+from fig4_common import FROZEN, OUT
 
 GAP_PT = 13.0
 DPI = 600
@@ -28,8 +31,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     out.save(OUT / "mouse_tracing_validation.ai", garbage=3, deflate=True)
     page.get_pixmap(dpi=DPI).save(OUT / "mouse_tracing_validation.png")
-    print(f"  wrote mouse_tracing_validation.{{png,ai}}  "
-          f"({len(page.get_text().strip())} text chars, {len(page.get_drawings())} vector drawings)")
+    print("  wrote mouse_tracing_validation.{png,ai}")
 
 
 if __name__ == "__main__":

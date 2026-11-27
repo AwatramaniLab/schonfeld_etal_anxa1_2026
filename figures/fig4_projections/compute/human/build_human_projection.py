@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the human LIANA-consensus projection under work/human/finalized_844/ and its region targets and spatial-bin masses on the 435 HMBA spatial bins.
+"""Fit the human HMBA-BG projection and write its region targets and spatial-bin masses on the 435 HMBA spatial bins under work/human/.
 
-Run: M2H_SOURCE_ROOT=/path/to/source-workspace python build_finalized_844.py
+Run: M2H_SOURCE_ROOT=/path/to/source-workspace python build_human_projection.py
 """
 import json
 import sys
@@ -20,23 +20,17 @@ NAC_FINE_REGIONS = ("NACc", "NACs")
 SHAPE_RATIO_CLIP = (0.70, 1.45)
 
 
-def project(d, out):
+def project(d):
     sd = pd.read_csv(d / "senders_pseudobulk.csv", index_col=0)
     recv = pd.read_csv(d / "receivers_pseudobulk.csv").values.astype(np.float32)
     recv_genes = json.loads((d / "receiver_genes.json").read_text())
     bm = pd.read_csv(d / "bin_metadata.csv")
-    lr = pd.read_csv(d / "lr_pairs_filtered.csv")
-    lr = lr[lr.source == "liana_consensus"][["ligand_gene", "receptor_gene"]].reset_index(drop=True)
+    lr = pd.read_csv(d / "lr_pairs_filtered.csv")[["ligand_gene", "receptor_gene"]]
     subs = list(sd.index)
     T = build_tensor(sd.values.astype(np.float32), list(sd.columns), recv, recv_genes, lr)
-    proj, _ = run_parafac_pipeline(T, subs, n_factors=20, l1_receiver=0.05, seed=SEED)
+    proj = run_parafac_pipeline(T, subs, n_factors=20, l1_receiver=0.05, seed=SEED)
     bin_level = pd.DataFrame(proj, index=subs, columns=[f"bin_{i}" for i in range(proj.shape[1])])
-    bin_level.to_csv(out / "projection_bin_level.tsv", sep="\t")
-    region, region_z = aggregate_to_regions(proj, subs, bm)
-    region.to_csv(out / "projection_matrix_human.tsv", sep="\t")
-    region_z.to_csv(out / "projection_matrix_human_z.tsv", sep="\t")
-    bm.to_csv(out / "bin_metadata.csv", index=False)
-    return region, bin_level, bm
+    return aggregate_to_regions(proj, subs, bm), bin_level, bm
 
 
 def spatial_bins(bin_level, bin_meta, h4_path):
@@ -103,8 +97,7 @@ def constrain(panel, bins):
 
 def main():
     d = work_dir("human")
-    out = work_dir("human/finalized_844")
-    panel, bin_level, bin_meta = project(d, out)
+    panel, bin_level, bin_meta = project(d)
     h4 = source_root() / "fMRI/projection_atlas/canonical/h4_bin_435_metadata.csv"
     bins, target = constrain(panel, spatial_bins(bin_level, bin_meta, h4))
     target.to_csv(d / "constrained_targets.tsv", sep="\t")

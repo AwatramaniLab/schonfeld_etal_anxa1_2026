@@ -1,23 +1,12 @@
-"""Horizontal hierarchy tree (dendrogram) plotting for MoE v4."""
+"""Dendrogram plotting for the HMoE hierarchy."""
 
 from __future__ import annotations
 
 import copy
 from collections import Counter, deque
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-
-_MPL_IMPORTED = False
-
-
-def _ensure_mpl():
-    global _MPL_IMPORTED
-    if not _MPL_IMPORTED:
-        import matplotlib  # noqa: F401
-
-        _MPL_IMPORTED = True
-
 
 def default_dendrogram_config() -> Dict[str, Any]:
     """Return the default CONFIG dict for dendrogram plotting."""
@@ -116,27 +105,7 @@ def default_dendrogram_config() -> Dict[str, Any]:
             "internal_leaf_gap": 0.04,
         },
         "edge_weighting": {
-            "weigh_by": "mouse",
-            "weigh_method": "cumulative",
-            "scale": "log",
-            "both_offset_dy": 0.010,
             "alpha": 0.80,
-            "mouse_style": {
-                "linestyle": "solid",
-                "color": None,
-                "alpha": 0.85,
-                "zorder": 3,
-            },
-            "human_style": {
-                "linestyle": (0, (7, 4)),
-                "color": "#222222",
-                "alpha": 0.55,
-                "zorder": 2,
-            },
-            "show_both_legend": True,
-            "legend_loc": "lower left",
-            "debug_print": True,
-            "debug_topk": 5,
         },
     }
 
@@ -231,139 +200,6 @@ def _compute_gate_targets(
         y_true_leaf, list(L1)
     )
     return keep, np.isin(y_true_leaf, list(L1))[keep].astype(np.int8)
-
-
-def build_gate_metric_map(
-    results_v4_run: Dict[str, Any],
-    y_sub_test: np.ndarray,
-    mode: str = "soft",
-    metric: str = "brier",
-) -> Tuple[Dict[str, float], set]:
-    """Compute per-gate metrics for colouring the dendrogram."""
-    y_true = np.asarray(y_sub_test, dtype=str)
-    excluded = set(
-        results_v4_run.get("bundle", {}).get("excluded_leaves", [])
-    )
-    bundle = dict(results_v4_run["bundle"])
-    gate_outputs = results_v4_run[mode]["gate_outputs"]
-    bundle["_gate_outputs_ref"] = gate_outputs
-
-    metric_map: Dict[str, float] = {}
-    gate_nodes: set = set()
-    for gate_key, out in gate_outputs.items():
-        node_name = _clean_node_name(gate_key)
-        keep, y = _compute_gate_targets(bundle, gate_key, y_true, excluded)
-        if len(keep) == 0:
-            continue
-        p = np.asarray(out["probs"], float)[keep, 1]
-        if metric == "brier":
-            s = float(np.mean((p - y) ** 2))
-        else:
-            p = np.clip(p, 1e-12, 1 - 1e-12)
-            s = float(
-                -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
-            )
-        metric_map[node_name] = s
-        gate_nodes.add(node_name)
-
-    return metric_map, gate_nodes
-
-
-def build_gate_accuracy_map(
-    results_v4_run: Dict[str, Any],
-    y_sub_test: np.ndarray,
-    mode: str = "soft",
-) -> Tuple[Dict[str, float], set]:
-    """Compute per-gate accuracy for colouring the dendrogram."""
-    y_true = np.asarray(y_sub_test, dtype=str)
-    excluded = set(
-        results_v4_run.get("bundle", {}).get("excluded_leaves", [])
-    )
-    bundle = dict(results_v4_run["bundle"])
-    gate_outputs = results_v4_run[mode]["gate_outputs"]
-    bundle["_gate_outputs_ref"] = gate_outputs
-
-    accuracy_map: Dict[str, float] = {}
-    gate_nodes: set = set()
-    for gate_key, out in gate_outputs.items():
-        node_name = _clean_node_name(gate_key)
-        keep, y = _compute_gate_targets(bundle, gate_key, y_true, excluded)
-        if len(keep) == 0:
-            continue
-        probs = np.asarray(out["probs"], float)[keep]
-        y_pred = np.argmax(probs, axis=1)
-        acc = float(np.mean(y_pred == y))
-        accuracy_map[node_name] = acc
-        gate_nodes.add(node_name)
-
-    return accuracy_map, gate_nodes
-
-
-def build_gate_balanced_accuracy_map(
-    results_v4_run: Dict[str, Any],
-    y_sub_test: np.ndarray,
-    mode: str = "soft",
-) -> Tuple[Dict[str, float], set]:
-    """Compute per-gate balanced accuracy for colouring the dendrogram."""
-    y_true = np.asarray(y_sub_test, dtype=str)
-    excluded = set(
-        results_v4_run.get("bundle", {}).get("excluded_leaves", [])
-    )
-    bundle = dict(results_v4_run["bundle"])
-    gate_outputs = results_v4_run[mode]["gate_outputs"]
-    bundle["_gate_outputs_ref"] = gate_outputs
-
-    bal_map: Dict[str, float] = {}
-    gate_nodes: set = set()
-    for gate_key, out in gate_outputs.items():
-        node_name = _clean_node_name(gate_key)
-        keep, y = _compute_gate_targets(bundle, gate_key, y_true, excluded)
-        if len(keep) == 0:
-            continue
-        probs = np.asarray(out["probs"], float)[keep]
-        y_pred = np.argmax(probs, axis=1)
-        recalls = []
-        for cls in (0, 1):
-            mask = y == cls
-            if mask.sum() > 0:
-                recalls.append(float(np.mean(y_pred[mask] == cls)))
-        bal_acc = float(np.mean(recalls)) if recalls else 0.0
-        bal_map[node_name] = bal_acc
-        gate_nodes.add(node_name)
-
-    return bal_map, gate_nodes
-
-
-def build_gate_roc_auc_map(
-    results_v4_run: Dict[str, Any],
-    y_sub_test: np.ndarray,
-    mode: str = "soft",
-) -> Tuple[Dict[str, float], set]:
-    """Compute per-gate ROC-AUC for colouring the dendrogram."""
-    from sklearn.metrics import roc_auc_score
-
-    y_true = np.asarray(y_sub_test, dtype=str)
-    excluded = set(
-        results_v4_run.get("bundle", {}).get("excluded_leaves", [])
-    )
-    bundle = dict(results_v4_run["bundle"])
-    gate_outputs = results_v4_run[mode]["gate_outputs"]
-    bundle["_gate_outputs_ref"] = gate_outputs
-
-    auc_map: Dict[str, float] = {}
-    gate_nodes: set = set()
-    for gate_key, out in gate_outputs.items():
-        node_name = _clean_node_name(gate_key)
-        keep, y = _compute_gate_targets(bundle, gate_key, y_true, excluded)
-        if len(keep) == 0:
-            continue
-        if len(np.unique(y)) < 2:
-            continue
-        p = np.asarray(out["probs"], float)[keep, 1]
-        auc_map[node_name] = float(roc_auc_score(y, p))
-        gate_nodes.add(node_name)
-
-    return auc_map, gate_nodes
 
 
 def build_gate_cell_count_map(
@@ -638,17 +474,13 @@ def _count_to_lw(
     cnt: float,
     max_cnt: float,
     sizes_cfg: Dict[str, Any],
-    ew_cfg: Dict[str, Any],
 ) -> float:
     lw_min = float(sizes_cfg.get("edge_lw_min", sizes_cfg.get("edge_lw", 2.0)))
     lw_max = float(sizes_cfg.get("edge_lw_max", sizes_cfg.get("edge_lw", 2.0)))
     gamma = float(sizes_cfg.get("edge_lw_gamma", 0.5))
-    scale = str(ew_cfg.get("scale", "log")).lower()
 
     if max_cnt <= 0:
         t = 0.0
-    elif scale == "linear":
-        t = cnt / max_cnt
     else:
         t = np.log1p(cnt) / np.log1p(max_cnt)
 
@@ -661,19 +493,16 @@ def plot_hmoe_final(
     results_run: Dict[str, Any],
     *,
     y_sub_test: np.ndarray,
-    filename: str = "HMoE_final_polished_v18.png",
+    filename: str,
     mode: str = "soft",
-    metric: str = "brier",
     dpi: int = 140,
-    human_pred_leaf: Optional[Sequence[str]] = None,
     config: Optional[Dict[str, Any]] = None,
 ) -> None:
-    _ensure_mpl()
+    """Draw the HMoE dendrogram with edge widths and gate colours set by routed cell counts."""
     import matplotlib.pyplot as plt
     from matplotlib.patches import PathPatch, FancyBboxPatch
     from matplotlib.path import Path as MplPath
     from matplotlib.collections import PatchCollection, LineCollection
-    from matplotlib.lines import Line2D
 
     def _bezier(p1, p2):
         xm = (p1[0] + p2[0]) / 2
@@ -690,11 +519,6 @@ def plot_hmoe_final(
         verts = [p1, c1, c2, p2]
         codes = [MplPath.MOVETO, MplPath.CURVE4, MplPath.CURVE4, MplPath.CURVE4]
         return MplPath(verts, codes)
-
-    def _offset_path(path, dy):
-        verts = path.vertices.copy()
-        verts[:, 1] += dy
-        return MplPath(verts, path.codes)
 
     def parse_label(n):
         n_lower = n.lower()
@@ -726,148 +550,34 @@ def plot_hmoe_final(
     leaves_set = set(leaves)
     excluded = set(results_run.get("bundle", {}).get("excluded_leaves", []))
 
-    _higher_is_better_metrics = {"accuracy", "balanced_accuracy", "roc_auc", "cell_count"}
+    metric_map, gate_nodes = build_gate_cell_count_map(
+        results_run, y_sub_test, mode
+    )
 
-    if metric == "accuracy":
-        metric_map, gate_nodes = build_gate_accuracy_map(
-            results_run, y_sub_test, mode
-        )
-    elif metric == "balanced_accuracy":
-        metric_map, gate_nodes = build_gate_balanced_accuracy_map(
-            results_run, y_sub_test, mode
-        )
-    elif metric == "roc_auc":
-        metric_map, gate_nodes = build_gate_roc_auc_map(
-            results_run, y_sub_test, mode
-        )
-    elif metric == "cell_count":
-        metric_map, gate_nodes = build_gate_cell_count_map(
-            results_run, y_sub_test, mode
-        )
+    vals = np.array(list(metric_map.values()), dtype=float)
+    if len(vals) > 0:
+        vmin, vmax = float(np.nanmin(vals)), float(np.nanmax(vals))
+        pad = (vmax - vmin) * 0.05
+        vmin -= pad
+        vmax += pad
     else:
-        metric_map, gate_nodes = build_gate_metric_map(
-            results_run, y_sub_test, mode, metric
-        )
-
-    if metric == "cell_count":
-        vals = np.array(list(metric_map.values()), dtype=float)
-        if len(vals) > 0:
-            vmin, vmax = float(np.nanmin(vals)), float(np.nanmax(vals))
-            pad = (vmax - vmin) * 0.05
-            vmin -= pad
-            vmax += pad
-        else:
-            vmin, vmax = 2.0, 5.0
-        cmap_name = cfg.get("accuracy_colormap", {}).get("cmap", "YlOrRd")
-        cmap = plt.get_cmap(cmap_name)
-    elif metric in _higher_is_better_metrics:
-        if "accuracy_colormap" in config:
-            vmin = config["accuracy_colormap"].get("vmin", 0.50)
-            vmax = config["accuracy_colormap"].get("vmax", 1.0)
-            cmap_name = config["accuracy_colormap"].get("cmap", "RdYlGn")
-        else:
-            vals = np.array(list(metric_map.values()), dtype=float)
-            if len(vals) > 0:
-                data_min, data_max = float(np.nanmin(vals)), float(np.nanmax(vals))
-                range_pad = (data_max - data_min) * 0.02
-                vmin = max(0.0, data_min - range_pad)
-                vmax = min(1.0, data_max + range_pad)
-            else:
-                vmin, vmax = 0.50, 1.0
-            cmap_name = "RdYlGn"
-        cmap = plt.get_cmap(cmap_name)
-    else:
-        vals = np.array(list(metric_map.values()), dtype=float)
-        vmin, vmax = (
-            (float(np.nanmin(vals)), float(np.nanmax(vals))) if len(vals) > 0 else (0, 1)
-        )
-        cmap = plt.get_cmap("RdYlGn_r")
+        vmin, vmax = 2.0, 5.0
+    cmap = plt.get_cmap("YlOrRd")
 
     ew = cfg.get("edge_weighting", {})
-    weigh_by = str(ew.get("weigh_by", "none")).lower()
-    weigh_method = str(ew.get("weigh_method", "cumulative")).lower()
-    both_offset_dy = float(ew.get("both_offset_dy", 0.010))
-    debug_print = bool(ew.get("debug_print", True))
-    debug_topk = int(ew.get("debug_topk", 5))
 
-    ms = ew.get("mouse_style", {})
-    hs = ew.get("human_style", {})
-    default_alpha = float(ew.get("alpha", 0.80))
-
-    if weigh_by in ("mouse", "both"):
-        mouse_leaf_counts = Counter(
-            _normalize_leaf_label(x)
-            for x in np.asarray(y_sub_test, dtype=str)
-        )
-    else:
-        mouse_leaf_counts = Counter()
-
-    if weigh_by in ("human", "both"):
-        if human_pred_leaf is None:
-            raise ValueError(
-                "Provide `human_pred_leaf=...` to weight edges by human."
-            )
-        human_leaf_counts = Counter(
-            _normalize_leaf_label(x)
-            for x in np.asarray(human_pred_leaf, dtype=str)
-        )
-    else:
-        human_leaf_counts = Counter()
+    mouse_leaf_counts = Counter(
+        _normalize_leaf_label(x)
+        for x in np.asarray(y_sub_test, dtype=str)
+    )
 
     for ex in excluded:
         mouse_leaf_counts.pop(ex, None)
-        human_leaf_counts.pop(ex, None)
 
-    if debug_print:
-        print(
-            "[edge_weighting] weigh_by:",
-            weigh_by,
-            "weigh_method:",
-            weigh_method,
-            "scale:",
-            ew.get("scale"),
-        )
-        print(
-            "[edge_weighting] mouse total/unique:",
-            sum(mouse_leaf_counts.values()),
-            len(mouse_leaf_counts),
-        )
-        print(
-            "[edge_weighting] human total/unique:",
-            sum(human_leaf_counts.values()),
-            len(human_leaf_counts),
-        )
-
-    if weigh_method == "cumulative":
-        mouse_subtree = (
-            _make_subtree_counts(
-                adj, roots, nodes, leaves_set, mouse_leaf_counts
-            )
-            if weigh_by in ("mouse", "both")
-            else None
-        )
-        human_subtree = (
-            _make_subtree_counts(
-                adj, roots, nodes, leaves_set, human_leaf_counts
-            )
-            if weigh_by in ("human", "both")
-            else None
-        )
-        mouse_max = max(mouse_subtree.values()) if mouse_subtree else 0.0
-        human_max = max(human_subtree.values()) if human_subtree else 0.0
-    elif weigh_method == "terminal":
-        mouse_subtree = None
-        human_subtree = None
-        mouse_max = (
-            max(mouse_leaf_counts.values()) if mouse_leaf_counts else 0.0
-        )
-        human_max = (
-            max(human_leaf_counts.values()) if human_leaf_counts else 0.0
-        )
-    else:
-        raise ValueError(
-            f"Unknown weigh_method={weigh_method!r}. Use 'cumulative' or 'terminal'."
-        )
+    mouse_subtree = _make_subtree_counts(
+        adj, roots, nodes, leaves_set, mouse_leaf_counts
+    )
+    mouse_max = max(mouse_subtree.values()) if mouse_subtree else 0.0
 
     leaf_cache: Dict[str, str] = {}
 
@@ -971,28 +681,8 @@ def plot_hmoe_final(
         )
 
     patches, colors_e, lws = [], [], []
-    patches_m, colors_m, lws_m = [], [], []
-    patches_h, colors_h, lws_h = [], [], []
     labels_list: List[tuple] = []
     placed_internal_labels: List[Tuple[float, float]] = []
-
-    def _edge_count_for(which, child_v, rep_leaf):
-        if which == "mouse":
-            if weigh_method == "cumulative":
-                return float(mouse_subtree.get(child_v, 0.0)) if mouse_subtree is not None else 0.0
-            return float(mouse_leaf_counts.get(rep_leaf, 0.0))
-        if which == "human":
-            if weigh_method == "cumulative":
-                return float(human_subtree.get(child_v, 0.0)) if human_subtree is not None else 0.0
-            return float(human_leaf_counts.get(rep_leaf, 0.0))
-        return 0.0
-
-    def _edge_lw_for(which, cnt):
-        if which == "mouse":
-            return _count_to_lw(cnt, mouse_max, cfg["sizes"], ew)
-        if which == "human":
-            return _count_to_lw(cnt, human_max, cfg["sizes"], ew)
-        return float(cfg["sizes"]["edge_lw"])
 
     for u, kids in adj.items():
         for v in kids:
@@ -1013,47 +703,10 @@ def plot_hmoe_final(
 
             edge_color = node_col.get(v, cfg["colors"]["edge_default"])
 
-            if weigh_by == "none":
-                patches.append(PathPatch(base_path, fc="none"))
-                colors_e.append(edge_color)
-                lws.append(float(cfg["sizes"]["edge_lw"]))
-
-            elif weigh_by in ("mouse", "human"):
-                which = weigh_by
-                cnt = _edge_count_for(which, v, rep)
-                lw = _edge_lw_for(which, cnt)
-                patches.append(PathPatch(base_path, fc="none"))
-                style_key = f"{which}_style"
-                override_color = ew.get(style_key, {}).get("color")
-                patches_color = (
-                    edge_color if override_color is None else override_color
-                )
-                colors_e.append(patches_color)
-                lws.append(lw)
-
-            elif weigh_by == "both":
-                path_mouse = _offset_path(base_path, +both_offset_dy)
-                path_human = _offset_path(base_path, -both_offset_dy)
-
-                cnt_m = _edge_count_for("mouse", v, rep)
-                cnt_h = _edge_count_for("human", v, rep)
-                lw_m = _edge_lw_for("mouse", cnt_m)
-                lw_h = _edge_lw_for("human", cnt_h)
-
-                mouse_color = (
-                    edge_color if ms.get("color") is None else ms["color"]
-                )
-                human_color = (
-                    edge_color if hs.get("color") is None else hs["color"]
-                )
-
-                patches_m.append(PathPatch(path_mouse, fc="none"))
-                colors_m.append(mouse_color)
-                lws_m.append(lw_m)
-
-                patches_h.append(PathPatch(path_human, fc="none"))
-                colors_h.append(human_color)
-                lws_h.append(lw_h)
+            cnt = float(mouse_subtree.get(v, 0.0))
+            patches.append(PathPatch(base_path, fc="none"))
+            colors_e.append(edge_color)
+            lws.append(_count_to_lw(cnt, mouse_max, cfg["sizes"]))
 
             lbl_txt = None
             if is_terminal:
@@ -1153,63 +806,16 @@ def plot_hmoe_final(
                     (lx, ly, lbl_txt, edge_color, ha, va, bbox_style)
                 )
 
-    if weigh_by == "both":
-        ax.add_collection(
-            PatchCollection(
-                patches_h,
-                fc="none",
-                ec=colors_h,
-                lw=lws_h,
-                alpha=float(hs.get("alpha", default_alpha)),
-                zorder=int(hs.get("zorder", 2)),
-            )
+    ax.add_collection(
+        PatchCollection(
+            patches,
+            fc="none",
+            ec=colors_e,
+            lw=lws,
+            alpha=float(ew.get("alpha", 0.65)),
+            zorder=2,
         )
-        ax.add_collection(
-            PatchCollection(
-                patches_m,
-                fc="none",
-                ec=colors_m,
-                lw=lws_m,
-                alpha=float(ms.get("alpha", default_alpha)),
-                zorder=int(ms.get("zorder", 3)),
-            )
-        )
-        if bool(ew.get("show_both_legend", True)):
-            handles = [
-                Line2D(
-                    [0],
-                    [0],
-                    color="#000000",
-                    lw=4,
-                    linestyle="solid",
-                    label="Mouse (true counts)",
-                ),
-                Line2D(
-                    [0],
-                    [0],
-                    color=str(hs.get("color", "#222222")),
-                    lw=4,
-                    linestyle=hs.get("linestyle", (0, (7, 4))),
-                    label="Human (pred counts)",
-                ),
-            ]
-            ax.legend(
-                handles=handles,
-                loc=str(ew.get("legend_loc", "lower left")),
-                frameon=True,
-                framealpha=0.9,
-            )
-    else:
-        ax.add_collection(
-            PatchCollection(
-                patches,
-                fc="none",
-                ec=colors_e,
-                lw=lws,
-                alpha=float(ew.get("alpha", 0.65)),
-                zorder=2,
-            )
-        )
+    )
 
     for lx, ly, txt, c, ha, va, bb in labels_list:
         ax.text(
@@ -1363,18 +969,9 @@ def plot_hmoe_final(
     cbar_orientation = str(
         cfg.get("positions", {}).get("cbar_orientation", "horizontal")
     )
-    _metric_labels = {
-        "accuracy": f"Gate Accuracy ({mode})",
-        "balanced_accuracy": f"Gate Balanced Accuracy ({mode})",
-        "roc_auc": f"Gate ROC-AUC ({mode})",
-        "cell_count": "Cells Routed (log\u2081\u2080 scale)",
-    }
-    cbar_label = _metric_labels.get(
-        metric, f"Gating {metric} ({mode}) lower=better"
-    )
     cbar = plt.colorbar(sm, cax=cbar_ax, orientation=cbar_orientation)
     cbar.set_label(
-        cbar_label,
+        "Cells Routed (log\u2081\u2080 scale)",
         fontsize=cfg["fonts"]["cbar"],
         labelpad=cfg.get("bbox", {}).get("cbar_labelpad", 10),
     )

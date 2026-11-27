@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 - Kamath family confusion matrix (HMoE predicted vs ground truth)."""
+"""Figure 2 - Kamath family confusion matrix (HMoE predicted vs ground truth).
+
+Run: python panel_kamath_family_confusion.py
+"""
 import sys
 from pathlib import Path
 
@@ -87,7 +90,6 @@ def main():
 
     fig.tight_layout(pad=0.4)
     figio.save_panel(fig, OUT / "kamath_family_confusion")
-    print(f"  -> kamath_family_confusion  (n={n:,}, acc={acc * 100:.1f}%)")
 
 
 if __name__ == "__main__":

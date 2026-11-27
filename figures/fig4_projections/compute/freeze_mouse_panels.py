@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Freeze the display matrices and significance tables for Figure 4 panels B (Gaertner mouse) and D (Salmani mouse).
+"""Freeze the heatmap matrices and significance tables for Figure 4a and Supplementary Figure 4a.
 
-Run: M2H_SOURCE_ROOT=/path/to/source-workspace python refreeze_mouse_centroid_ap.py
+Run: M2H_SOURCE_ROOT=/path/to/source-workspace python freeze_mouse_panels.py
 """
 import sys
 from pathlib import Path

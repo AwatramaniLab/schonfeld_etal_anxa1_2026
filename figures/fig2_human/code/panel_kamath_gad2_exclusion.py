@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 supplementary panel: UMAP and QC metrics of Gad2-routed Kamath nuclei."""
+"""Figure 2 supplementary panel: UMAP and QC metrics of Gad2-routed Kamath nuclei.
+
+Run: python panel_kamath_gad2_exclusion.py
+"""
 import sys, json
 from pathlib import Path
 import numpy as np, pandas as pd

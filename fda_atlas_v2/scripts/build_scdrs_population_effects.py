@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build donor-aware scDRS population effects for human and mouse."""
+"""Build donor-aware scDRS population effects for human and mouse.
+
+Run:  python scripts/build_scdrs_population_effects.py
+"""
 
 from __future__ import annotations
 
@@ -59,12 +62,6 @@ def parse_args() -> argparse.Namespace:
         "--config", type=Path, default=here / "configs" / "population_effects.yaml"
     )
     parser.add_argument("--output-dir", type=Path, default=here / "release" / "development")
-    parser.add_argument(
-        "--analysis-role",
-        choices=("primary", "duplicate_corrected_sensitivity"),
-        default="primary",
-    )
-    parser.add_argument("--output-prefix", default="")
     parser.add_argument("--overwrite", action="store_true")
     return parser.parse_args()
 
@@ -97,7 +94,6 @@ def apply_filters(frame: pd.DataFrame, filters: dict[str, list[str]]) -> pd.Data
 def load_metadata(
     species: str,
     config: dict,
-    analysis_role: str,
 ) -> tuple[pd.DataFrame, Path]:
     path = config_path(config["h5ad"])
     adata = ad.read_h5ad(path, backed="r")
@@ -119,11 +115,7 @@ def load_metadata(
         score_columns = [template.format(trait=trait) for trait in TRAITS]
         score_path = config_path(config["score_table"])
         manifest_path = config_path(config["score_manifest"])
-        validate_score_manifest(
-            manifest_path,
-            score_path,
-            expected_analysis_role=analysis_role,
-        )
+        validate_score_manifest(manifest_path, score_path)
         scores = pd.read_parquet(score_path)
         validate_integrated_score_table(scores, adata.obs[["study", "disease_status"]])
         metadata = metadata.join(scores[score_columns])
@@ -210,9 +202,8 @@ def build_species(
     species: str,
     species_config: dict,
     global_config: dict,
-    analysis_role: str,
 ) -> tuple[list[pd.DataFrame], list[pd.DataFrame], list[pd.DataFrame], list[Path]]:
-    metadata, h5ad_path = load_metadata(species, species_config, analysis_role)
+    metadata, h5ad_path = load_metadata(species, species_config)
     metadata = add_hierarchy(metadata)
     if species == "human":
         exact_primary = validated_human_integrated_control_mask(
@@ -334,7 +325,7 @@ def build_species(
                     "hierarchy_level": level,
                     "analysis_cohort": cohort_name,
                     "is_primary_cohort": cohort_name == species_config["primary_cohort"],
-                    "analysis_role": analysis_role,
+                    "analysis_role": "primary",
                 }
                 for column, value in common.items():
                     effects[column] = value
@@ -364,12 +355,11 @@ def main() -> None:
     config = yaml.safe_load(args.config.read_text())
     global TRAITS
     TRAITS = list(config["traits"])
-    prefix = f"{args.output_prefix}_" if args.output_prefix else ""
     output_paths = {
-        "effects": args.output_dir / f"{prefix}scdrs_population_effects.parquet",
-        "leads": args.output_dir / f"{prefix}trait_population_leads.parquet",
-        "donor_means": args.output_dir / f"{prefix}scdrs_donor_population_means.parquet",
-        "manifest": args.output_dir / f"{prefix}scdrs_population_effects_manifest.json",
+        "effects": args.output_dir / "scdrs_population_effects.parquet",
+        "leads": args.output_dir / "trait_population_leads.parquet",
+        "donor_means": args.output_dir / "scdrs_donor_population_means.parquet",
+        "manifest": args.output_dir / "scdrs_population_effects_manifest.json",
     }
     if not args.overwrite and any(path.exists() for path in output_paths.values()):
         raise FileExistsError("population-effect outputs exist; pass --overwrite")
@@ -389,7 +379,7 @@ def main() -> None:
     input_paths = list(pipeline_paths)
     for species, species_config in config["species"].items():
         effects, leads, donor_means, species_inputs = build_species(
-            species, species_config, config, args.analysis_role
+            species, species_config, config
         )
         effects_parts.extend(effects)
         lead_parts.extend(leads)
@@ -417,8 +407,6 @@ def main() -> None:
             "min_common_donors": config["min_common_donors"],
             "min_donors": config["min_donors"],
             "traits": config["traits"],
-            "analysis_role": args.analysis_role,
-            "branch_populations_included": False,
             "primary_cohorts": {
                 species: value["primary_cohort"]
                 for species, value in config["species"].items()
@@ -441,12 +429,6 @@ def main() -> None:
                 species: value["primary_cohort"]
                 for species, value in config["species"].items()
             },
-            "raw_input_hashes_reverified_after_interruption": True,
-            "raw_reproduction_pending": False,
-            "human_scdrs_raw_count_checkpoint_verified": True,
-            "duplicate_corrected_gene_set_sensitivity": (
-                args.analysis_role == "duplicate_corrected_sensitivity"
-            ),
             "integrated_human_analysis_count": len(TRAITS),
             "resource_preflight": resources,
         },

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 2 - Kamath HMoE family concordance (two stacked UMAPs)."""
+"""Figure 2 - Kamath HMoE family concordance (two stacked UMAPs).
+
+Run: python panel_kamath_1x2_family.py
+"""
 import sys
 from collections import Counter
 from pathlib import Path
@@ -83,7 +86,6 @@ def main():
     fig.suptitle(f"Kamath 2022 – HMoE family concordance\n(all DA cells, n={n:,})",
                  fontweight="bold", fontsize=11.5, y=0.985)
     figio.save_panel(fig, OUT / "kamath_1x2_family_all")
-    print(f"  -> kamath_1x2_family_all  ({n:,} cells)")
 
 
 if __name__ == "__main__":

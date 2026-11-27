@@ -36,15 +36,8 @@ figures/**/output/**
 !figures/fig5_datscan_depletion/output/panels/
 !figures/fig5_datscan_depletion/output/panels/fig5_conversion_generalises.png
 
-figures/fig5_datscan_depletion/prospective/
-figures/fig7_anxa1_human/
-figures/fig8_cell2cell_hardening/
-figures/fig9_dMRI/
-final_figures/
-presentation/
 outputs/
 artifacts/
-hf_space/
 
 human_integration/data/
 human_integration/results/

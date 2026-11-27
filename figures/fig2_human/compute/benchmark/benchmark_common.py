@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import scanpy as sc
-from sklearn.metrics import roc_auc_score, average_precision_score
+from sklearn.metrics import roc_auc_score
 from awatramani_lab.moe.v4.routing_spec import (
     infer_family_from_subtype,
     infer_family_from_human_celltype,
@@ -31,7 +31,7 @@ RESULTS = Path(os.environ.get("BENCHMARK_RESULTS_DIR", FROZEN / "benchmark"))
 
 FAMILIES = ["Sox6", "Calb1", "Gad2"]
 EVAL_FAMILIES = ["Sox6", "Calb1"]
-METRICS = ["ROC-AUC", "PR-AUC", "Accuracy", "Balanced Acc", "Macro F1"]
+METRICS = ["ROC-AUC", "Accuracy"]
 N_FEATURES = 2000
 SEED = 42
 
@@ -84,22 +84,11 @@ def restrict_to_eval(P_full):
 def family_metrics(y_true, P):
     y_true = np.asarray(y_true)
     y_pred = np.array([EVAL_FAMILIES[j] for j in P.argmax(axis=1)], dtype=object)
-    recalls, f1s, aucs, prs = [], [], [], []
-    for i, fam in enumerate(EVAL_FAMILIES):
-        tm, pm = y_true == fam, y_pred == fam
-        tp, fp, fn = (tm & pm).sum(), (~tm & pm).sum(), (tm & ~pm).sum()
-        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        recalls.append(float(rec))
-        f1s.append(float(2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0)
-        aucs.append(float(roc_auc_score(tm.astype(int), P[:, i])))
-        prs.append(float(average_precision_score(tm.astype(int), P[:, i])))
+    aucs = [float(roc_auc_score((y_true == fam).astype(int), P[:, i]))
+            for i, fam in enumerate(EVAL_FAMILIES)]
     return {
         "ROC-AUC": round(float(np.mean(aucs)), 4),
-        "PR-AUC": round(float(np.mean(prs)), 4),
         "Accuracy": round(float((y_true == y_pred).mean()), 4),
-        "Balanced Acc": round(float(np.mean(recalls)), 4),
-        "Macro F1": round(float(np.mean(f1s)), 4),
     }
 
 
@@ -107,4 +96,3 @@ def write_results(filename, rows):
     RESULTS.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(rows)[["Method"] + METRICS]
     df.to_csv(RESULTS / filename, index=False)
-    print(df.to_string(index=False))

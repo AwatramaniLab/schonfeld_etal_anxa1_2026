@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build same-target, same-trait cross-species evidence from released axis rows."""
+"""Build same-target, same-trait cross-species evidence from released axis rows.
+
+Run:  python scripts/build_cross_species_effects.py
+"""
 
 from __future__ import annotations
 

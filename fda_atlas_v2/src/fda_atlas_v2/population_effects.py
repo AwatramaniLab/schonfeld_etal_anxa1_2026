@@ -1,4 +1,4 @@
-"""Donor-aware scDRS population effects and conservative lead sets."""
+"""Donor-aware scDRS population effects and lead sets."""
 
 from __future__ import annotations
 
@@ -74,14 +74,6 @@ def _mean_ci(values: pd.Series, confidence: float = 0.95) -> tuple[float, float,
         mean - critical * standard_error,
         mean + critical * standard_error,
     )
-
-
-def _loo_range(values: pd.Series) -> tuple[float, float]:
-    clean = pd.to_numeric(values, errors="coerce").dropna().to_numpy(dtype=float)
-    if len(clean) < 2:
-        return np.nan, np.nan
-    estimates = [float(np.mean(np.delete(clean, index))) for index in range(len(clean))]
-    return min(estimates), max(estimates)
 
 
 def _stratified_mean_ci(
@@ -375,39 +367,3 @@ def select_population_lead_set(
             }
         )
     return pd.DataFrame(rows)
-
-
-def set_primary_cohort_flags(
-    frame: pd.DataFrame, expected_primary: dict[str, str]
-) -> pd.DataFrame:
-    """Set only primary-cohort flags after proving every cohort is present."""
-
-    required = {"species", "analysis_cohort", "is_primary_cohort"}
-    if missing := sorted(required - set(frame.columns)):
-        raise ValueError(f"population table lacks primary-cohort columns: {missing}")
-    observed_species = set(frame["species"].astype(str))
-    if observed_species != set(expected_primary):
-        raise ValueError(
-            "population table species disagree with expected primary cohorts: "
-            f"{sorted(observed_species)}"
-        )
-    output = frame.copy()
-    output["is_primary_cohort"] = False
-    for species, cohort in expected_primary.items():
-        species_rows = output["species"].astype(str).eq(species)
-        cohort_rows = output["analysis_cohort"].astype(str).eq(cohort)
-        if not (species_rows & cohort_rows).any():
-            raise ValueError(f"{species} primary cohort is absent: {cohort}")
-        output.loc[species_rows & cohort_rows, "is_primary_cohort"] = True
-    primary = output.loc[output["is_primary_cohort"].astype(bool)]
-    observed = (
-        primary.groupby("species", observed=True)["analysis_cohort"]
-        .unique()
-        .to_dict()
-    )
-    normalized = {species: values.tolist() for species, values in observed.items()}
-    if normalized != {
-        species: [cohort] for species, cohort in expected_primary.items()
-    }:
-        raise ValueError(f"primary-cohort flag repair failed: {normalized}")
-    return output

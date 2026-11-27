@@ -15,13 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lib.paths import FROZEN, source_root, work_dir
 
 ATLAS = "allen_mouse_25um"
-PANEL_B_MATRIX = "cell2cell_final_v2/results/stage2_finalized_nonspatial/parafac_projection_matrix_full18.tsv"
+BROAD_MATRIX = "cell2cell_final_v2/results/stage2_finalized_nonspatial/parafac_projection_matrix_full18.tsv"
 STRUCTURES = OrderedDict([("CP", (672,)), ("ACB", (56,)), ("OT", (754,))])
 STRUCT_PREFIX = {"CP": ("CP-",), "ACB": ("ACB",), "OT": ("OT-",)}
 VENTRAL_STRUCTURES = ("ACB", "OT")
 AP_LEVELS = [4.2, 4.95, 5.7, 6.45, 7.2]
 AP_WINDOW = 0.6
-AP_WINDOW_BY_LEVEL = {6.8: 0.8}
 SPLAT_SIGMA_CP_MM = 0.35
 SPLAT_SIGMA_OTHER_MM = 0.50
 SPLAT_SIGMA_ML_FACTOR = 2.0
@@ -30,7 +29,7 @@ ACB_LOCAL_BASELINE_QUANTILE = 0.20
 SIGMA = 0.5
 ANXA = ("Sox6:Tafa1", "Sox6:Vcan")
 LABELS = ["Anxa1⁺\n(Tafa1/Vcan)", "Sox6\n(non-Anxa core)", "Calb1\n(all 10 subtypes)"]
-PANEL_A_TO_B = {LABELS[0]: "Anxa1-associated", LABELS[1]: "Sox6 family", LABELS[2]: "Calb1 family"}
+GROUP_KEYS = {LABELS[0]: "Anxa1-associated", LABELS[1]: "Sox6 family", LABELS[2]: "Calb1 family"}
 GROUPED_MOUSE_COLUMNS = OrderedDict([
     ("CP", ["CP-cd", "CP-rd", "CP-md", "CP-mv", "CP-rv", "CP-cv"]),
     ("ACB", ["ACB-core", "ACB-shell"]),
@@ -99,7 +98,7 @@ def add_enrichment(bins, score_df, groups):
     return enr_map
 
 
-def load_panel_b_matrix(path):
+def load_broad_matrix(path):
     proj_raw_df = pd.read_csv(path, sep="\t", index_col=0)
     comp = pd.DataFrame(index=proj_raw_df.index)
     for new_col, old_cols in GROUPED_MOUSE_COLUMNS.items():
@@ -126,22 +125,18 @@ def load_panel_b_matrix(path):
     return pd.DataFrame(rows).fillna(0.0)
 
 
-def lock_to_panel_b(field, mask, lab, panel_b, structure):
-    broad_value = float(panel_b.loc[PANEL_A_TO_B[lab], structure])
+def anchor_to_broad(field, mask, lab, broad, structure):
+    broad_value = float(broad.loc[GROUP_KEYS[lab], structure])
     if abs(broad_value) <= 1e-12:
         return field
     values = field[mask]
-    locked = field.copy()
+    anchored = field.copy()
     if broad_value > 0 and values.size:
         oriented = values - float(np.quantile(values, ACB_LOCAL_BASELINE_QUANTILE))
     else:
         oriented = np.zeros_like(values)
-    locked[mask] = oriented
-    return locked
-
-
-def ap_window(ap_mm):
-    return AP_WINDOW_BY_LEVEL.get(round(float(ap_mm), 1), AP_WINDOW)
+    anchored[mask] = oriented
+    return anchored
 
 
 def family_ap_locations(score_df, raw_bins, groups):
@@ -266,7 +261,7 @@ def main():
     groups = build_groups(score_df.index)
     labels = list(groups.keys())
     enr_map = add_enrichment(bins, score_df, groups)
-    panel_b = load_panel_b_matrix(source_root() / PANEL_B_MATRIX)
+    broad = load_broad_matrix(source_root() / BROAD_MATRIX)
     G = ap_kernel(labels, family_ap_locations(score_df, raw_bins, groups))
 
     atlas = BrainGlobeAtlas(ATLAS, check_latest=False)
@@ -277,7 +272,7 @@ def main():
         ctx = contexts.get(ap)
         if ctx is None:
             continue
-        slab = bins[np.abs(bins["center_ap"] - ap) <= ap_window(ap)]
+        slab = bins[np.abs(bins["center_ap"] - ap) <= AP_WINDOW]
         res = ctx["res"]
         W = ctx["shape"][1]
         for lab in labels:
@@ -298,7 +293,7 @@ def main():
                            sb["n_cells"].to_numpy(), mask, sig_mm * 1000.0 / res,
                            center=(sname == "CP"))
                 if sname in VENTRAL_STRUCTURES:
-                    fe = lock_to_panel_b(fe, mask, lab, panel_b, sname)
+                    fe = anchor_to_broad(fe, mask, lab, broad, sname)
                 base_fields[(ap, lab, sname)] = fe
 
     render_fields = {}

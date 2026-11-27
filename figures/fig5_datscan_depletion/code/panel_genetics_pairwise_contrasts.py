@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Figure 5 panel: pairwise genetic-stratum contrasts in putaminal DAT under nested adjustment."""
+"""Supplementary Figure 5 panel: pairwise genetic-group contrasts in putaminal DAT under sequential adjustment.
+
+Run: python figures/fig5_datscan_depletion/code/panel_genetics_pairwise_contrasts.py
+"""
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D

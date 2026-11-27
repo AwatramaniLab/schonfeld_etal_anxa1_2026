@@ -31,7 +31,7 @@ The repository covers:
 | `hmoe_annotate` | Standalone HMoE inference tool and model |
 | `human_integration` | DopaBase Human atlas build |
 | `fda_atlas_v2` | FDA Drug Target Atlas analysis core and tests |
-| `common` | Shared figure and provenance helpers |
+| `common` | Shared figure helpers |
 
 Each figure directory has a README or manifest listing its display scripts,
 compute scripts, and required frozen inputs.
@@ -56,8 +56,8 @@ tracked. One rendered panel is tracked:
 
 ## Environment and commands
 
-`environment.yml` installs Python 3.10.19 and the Python package versions
-reported in the manuscript. Install R 4.5.0 separately; `R_PACKAGES.txt` lists
+`environment.yml` installs Python 3.10.19 and the pinned Python package
+versions. Install R 4.5.0 separately; `R_PACKAGES.txt` lists
 the R package versions.
 
 After installing the environment and unpacking the frozen-data overlay:

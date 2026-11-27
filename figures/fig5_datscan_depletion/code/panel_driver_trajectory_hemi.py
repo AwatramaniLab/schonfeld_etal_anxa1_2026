@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Figure 5 supplementary panel: Anxa1 putaminal territory DAT by genetic group and hemisphere.
+"""Figure 5 panel: Anxa1 putaminal territory DAT across the prodromal and diagnosed course by genetic group and hemisphere.
 
-Run: python panel_driver_trajectory_hemi.py
+Run: python figures/fig5_datscan_depletion/code/panel_driver_trajectory_hemi.py
 """
 import numpy as np, pandas as pd
 import matplotlib.pyplot as plt

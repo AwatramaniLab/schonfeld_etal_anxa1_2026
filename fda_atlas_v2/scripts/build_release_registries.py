@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Build the frozen trait and available DA-population release registries."""
+"""Build the trait and DA-population release registries.
+
+Run:  python scripts/build_release_registries.py
+"""
 
 from __future__ import annotations
 
@@ -19,7 +22,6 @@ if str(SRC) not in sys.path:
 
 from fda_atlas_v2.contracts import TRAITS  # noqa: E402
 from fda_atlas_v2.registries import (  # noqa: E402
-    build_gene_set_duplicate_audit,
     build_population_registry,
     build_trait_registry,
     sha256,
@@ -66,13 +68,11 @@ def build(args: argparse.Namespace) -> None:
         gwas,
         magma_version=str(magma["magma_version"]),
     )
-    duplicate_audit = build_gene_set_duplicate_audit(args.release_id, gene_sets)
     populations = build_population_registry(args.release_id, effects)
     output_dir.mkdir(parents=True, exist_ok=True)
     tables = {
         "trait_registry": traits,
         "population_registry": populations,
-        "gene_set_duplicate_audit": duplicate_audit,
     }
     paths = {name: output_dir / f"{name}.parquet" for name in tables}
     for name, path in paths.items():
@@ -104,10 +104,6 @@ def build(args: argparse.Namespace) -> None:
             "traits": len(traits),
             "trait_genes": dict(zip(traits["trait_id"], traits["n_genes"])),
             "populations": len(populations),
-            "duplicate_gene_symbols": len(duplicate_audit),
-            "traits_with_duplicate_gene_symbols": int(
-                duplicate_audit["trait_id"].nunique()
-            ),
             "populations_by_species": {
                 str(key): int(value)
                 for key, value in populations["species"].value_counts().sort_index().items()

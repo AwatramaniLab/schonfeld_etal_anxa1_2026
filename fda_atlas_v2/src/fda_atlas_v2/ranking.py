@@ -1,4 +1,4 @@
-"""Primary dual-selectivity ranking."""
+"""Dual-selectivity ranking."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ REQUIRED_COLUMNS = [
 
 
 def compute_dual_selectivity_rank(frame: pd.DataFrame) -> pd.DataFrame:
-    """Return ``frame`` with deterministic direction-aware v2 ranks."""
+    """Return frame with direction-aware dual-selectivity ranks."""
 
     missing = sorted(set(REQUIRED_COLUMNS) - set(frame.columns))
     if missing:

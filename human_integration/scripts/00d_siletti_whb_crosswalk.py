@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Map the 823-cell Siletti DA set to WHB cell labels."""
+"""Map the 823-cell Siletti DA set to WHB cell labels and build the whole-brain DA exclusion registry.
+
+Run: python human_integration/scripts/00d_siletti_whb_crosswalk.py --download-missing --overwrite
+"""
 
 from __future__ import annotations
 
@@ -241,7 +244,6 @@ def map_to_source_labels(
                         "source_file": str(path),
                         "source_size_bytes": path.stat().st_size,
                         "source_sha256": file_sha256(path),
-                        "max_source_minus_census_umi": float(delta.max()),
                     }
                 )
             finally:
@@ -298,29 +300,7 @@ def attach_whb_metadata(mapped: pd.DataFrame, chunk_size: int) -> pd.DataFrame:
 
 
 def attach_reference_membership(mapped: pd.DataFrame) -> pd.DataFrame:
-    broad = ad.read_h5ad(BROAD_CANDIDATES, backed="r")
-    author = ad.read_h5ad(AUTHOR_DA, backed="r")
-    try:
-        broad_meta = pd.DataFrame(
-            {
-                "whb_cell_label": broad.obs_names.astype(str),
-                "broad_cluster_id": broad.obs["cluster_id"].astype(str).to_numpy(),
-                "broad_subcluster_id": broad.obs["subcluster_id"].astype(str).to_numpy(),
-            }
-        )
-        author_labels = set(author.obs_names.astype(str))
-        broad_labels = set(broad_meta["whb_cell_label"])
-    finally:
-        broad.file.close()
-        author.file.close()
-    result = mapped.merge(
-        broad_meta,
-        on="whb_cell_label",
-        how="left",
-        validate="one_to_one",
-    )
-    result["in_broad_1853"] = result["whb_cell_label"].isin(broad_labels)
-    result["in_author_da_998"] = result["whb_cell_label"].isin(author_labels)
+    result = mapped.copy()
     result["source_cluster_395"] = result["source_cluster_id"].eq("395")
     return result
 
@@ -328,7 +308,7 @@ def attach_reference_membership(mapped: pd.DataFrame) -> pd.DataFrame:
 def build_exclusion_registry(
     mapped: pd.DataFrame,
     chunk_size: int,
-) -> tuple[pd.DataFrame, dict[str, int]]:
+) -> pd.DataFrame:
     broad = ad.read_h5ad(BROAD_CANDIDATES, backed="r")
     author = ad.read_h5ad(AUTHOR_DA, backed="r")
     try:
@@ -398,25 +378,9 @@ def build_exclusion_registry(
         ),
         axis=1,
     )
-    registry = registry.sort_values("whb_cell_label", kind="stable").reset_index(
+    return registry.sort_values("whb_cell_label", kind="stable").reset_index(
         drop=True
     )
-    counts = {
-        "exact_reference_exclusion_union_before_taxonomy": len(
-            exact_reference_labels
-        ),
-        "allen_taxonomy_da_vglut2_cells": int(
-            registry["allen_taxonomy_da_vglut2"].sum()
-        ),
-        "allen_taxonomy_da_vglut2_outside_reference_union": int(
-            (
-                registry["allen_taxonomy_da_vglut2"]
-                & ~registry["whb_cell_label"].isin(exact_reference_labels)
-            ).sum()
-        ),
-        "final_whb_da_exclusion_cells": len(registry),
-    }
-    return registry, counts
 
 
 def main() -> None:
@@ -434,9 +398,7 @@ def main() -> None:
     mapped, source_audit = map_to_source_labels(selected, dataset_ids)
     mapped = attach_whb_metadata(mapped, args.metadata_chunk_size)
     mapped = attach_reference_membership(mapped)
-    exclusion_registry, exclusion_counts = build_exclusion_registry(
-        mapped, args.metadata_chunk_size
-    )
+    exclusion_registry = build_exclusion_registry(mapped, args.metadata_chunk_size)
 
     if len(mapped) != 823:
         raise ValueError("final crosswalk does not contain 823 rows")
@@ -467,8 +429,6 @@ def main() -> None:
         "raw_sum",
         "source_total_umis",
         "saved_da_score",
-        "in_broad_1853",
-        "in_author_da_998",
         "source_cluster_395",
     ]
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
@@ -484,15 +444,6 @@ def main() -> None:
         "census_version": CENSUS_VERSION,
         "selected_da_input": str(SELECTED_DA.resolve()),
         "whb_metadata": str(WHB_METADATA.resolve()),
-        "counts": {
-            "selected_da": 823,
-            "mapped_global_census_ids": int(mapped["soma_joinid"].nunique()),
-            "mapped_whb_cell_labels": int(mapped["whb_cell_label"].nunique()),
-            "overlap_broad_1853": int(mapped["in_broad_1853"].sum()),
-            "overlap_author_da_998": int(mapped["in_author_da_998"].sum()),
-            "source_cluster_395": int(mapped["source_cluster_395"].sum()),
-            **exclusion_counts,
-        },
         "source_datasets": source_audit.to_dict(orient="records"),
         "output": {
             "crosswalk": {
@@ -510,7 +461,6 @@ def main() -> None:
     partial_manifest = MANIFEST.with_suffix(MANIFEST.suffix + ".partial")
     partial_manifest.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     os.replace(partial_manifest, MANIFEST)
-    print(json.dumps(manifest["counts"], indent=2, sort_keys=True))
     print(f"wrote {OUTPUT}")
     print(f"wrote {EXCLUSION_OUTPUT}")
     print(f"wrote {MANIFEST}")

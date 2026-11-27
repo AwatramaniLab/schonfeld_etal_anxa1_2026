@@ -59,10 +59,12 @@ within numerical tolerance, not bitwise.
 
 Helpers: `projection_fields.py`, `hemisphere_datscan_data.py`,
 `hemisphere_voxel_analysis.py`, `updrs_util.py`, `conversion_paths.py`,
-`survutil.py` (Cox models, tested by `test_survutil.py`).
+`survutil.py` (Cox fit, tested by `test_survutil.py`).
 
-LRRK2+GBA double carriers are excluded from all genetic-group analyses. The
-more-affected hemisphere is defined by clinical `DOMSIDE`.
+LRRK2+GBA double carriers are excluded from all genetic-group analyses. In the
+genetic-group analyses the more-affected hemisphere is defined by clinical
+`DOMSIDE`; in the conversion analysis it is the side with lower
+posterior-putamen SBR.
 
 ### Additional inputs
 

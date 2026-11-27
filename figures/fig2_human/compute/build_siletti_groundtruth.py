@@ -49,6 +49,3 @@ for _, r in cw.iterrows():
 
 out = pd.DataFrame(rows)
 out.to_csv(FROZEN / "siletti_groundtruth.csv", index=False)
-print(f"wrote siletti_groundtruth.csv: {len(out)} cells")
-print("  in Siletti DA cluster 395:", int(out.in_siletti_da.sum()), "| Novel_DA:", int((~out.in_siletti_da).sum()))
-print(out.siletti_subtype.value_counts().to_string())

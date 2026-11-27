@@ -1,4 +1,4 @@
-"""Self-contained HMoE v4 inference core (Gaertner DA subtypes)."""
+"""HMoE model loading and inference for Gaertner DA subtypes."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def _is_primitive(value: Any) -> bool:
 
 
 def _validate_safe(obj: Any, _path: str = "root") -> None:
-    """Reject checkpoints that smuggle in non-primitive python objects."""
+    """Check that a checkpoint holds only primitive values, arrays and tensors."""
     import torch
 
     if _is_primitive(obj) or isinstance(obj, np.ndarray):
@@ -56,20 +56,10 @@ def _validate_safe(obj: Any, _path: str = "root") -> None:
     raise TypeError(f"Unsafe object at {_path}: {type(obj)}")
 
 
-class _DummyModel:
-    """Stand-in returned for a missing child checkpoint (emits -inf logits)."""
-
-    def predict_child_logits(self, X: np.ndarray, *, gene_idx=None) -> np.ndarray:
-        return np.full((int(np.asarray(X).shape[0]),), -1e9, dtype=float)
-
-
 def load_child_model(path: str | Path) -> Any:
-    """Load a single child-model bundle; return a dummy if the file is absent."""
+    """Load a single child-model checkpoint."""
     import torch
 
-    path = Path(path)
-    if not path.exists():
-        return _DummyModel()
     obj = torch.load(path, map_location="cpu", weights_only=False)
     _validate_safe(obj)
     if not isinstance(obj, dict) or "state_dict" not in obj:
@@ -92,95 +82,19 @@ def _subset_by_idx(X: np.ndarray, gene_idx: Optional[Sequence[int]]) -> np.ndarr
     return X[:, idx]
 
 
-def _apply_scaler_if_present(model_bundle: dict, X: np.ndarray) -> np.ndarray:
-    scaler = model_bundle.get("scaler")
-    if not scaler:
-        return X
-    if scaler.get("kind") == "standard":
-        mu = np.asarray(scaler["mean"], dtype=np.float32)
-        sigma = np.asarray(scaler["scale"], dtype=np.float32)
-        return (X - mu) / sigma
-    return X
-
-
 def predict_child_logits(model_bundle: Any, X: np.ndarray, *, gene_idx=None) -> np.ndarray:
-    """Predict binary logits for one child classifier (logreg/ffn/cnn)."""
-    if isinstance(model_bundle, _DummyModel):
-        return model_bundle.predict_child_logits(X, gene_idx=gene_idx)
-    if isinstance(model_bundle, dict) and model_bundle.get("kind") == "dummy":
-        n = int(np.asarray(X).shape[0])
-        return np.full((n,), float(model_bundle.get("logit_value", -1e9)), dtype=float)
-    if not isinstance(model_bundle, dict):
-        raise TypeError("model_bundle must be a dict or dummy model")
-
+    """Predict binary logits for one logistic-regression child classifier."""
     kind = str(model_bundle.get("kind", "")).lower()
     model_gene_idx = model_bundle.get("gene_idx") or []
     use_idx = list(gene_idx) if gene_idx is not None else model_gene_idx
     X_use = _subset_by_idx(X, use_idx)
 
     if kind == "logreg":
-        X_use = _apply_scaler_if_present(model_bundle, X_use)
         weights = np.asarray(model_bundle.get("weights"), dtype=float).reshape(-1)
         bias = float(np.asarray(model_bundle.get("bias", 0.0)).reshape(-1)[0])
         if X_use.shape[1] != weights.shape[0]:
             raise ValueError("logreg weights do not match feature dimension")
         return X_use @ weights + bias
-
-    if kind == "ffn":
-        import torch
-        import torch.nn as nn
-
-        hidden_dim = int(model_bundle.get("hidden_dim", 64))
-        dropout = float(model_bundle.get("dropout", 0.1))
-
-        class BinaryFFN(nn.Module):
-            def __init__(self) -> None:
-                super().__init__()
-                self.net = nn.Sequential(
-                    nn.Linear(X_use.shape[1], hidden_dim),
-                    nn.ReLU(),
-                    nn.Dropout(p=dropout),
-                    nn.Linear(hidden_dim, 1),
-                )
-
-            def forward(self, x):
-                return self.net(x).squeeze(1)
-
-        model = BinaryFFN()
-        model.load_state_dict(model_bundle.get("state_dict", {}))
-        model.eval()
-        with torch.no_grad():
-            return model(torch.from_numpy(X_use).float()).cpu().numpy().reshape(-1)
-
-    if kind == "cnn":
-        import torch
-        import torch.nn as nn
-
-        conv1 = int(model_bundle.get("conv1", 16))
-        conv2 = int(model_bundle.get("conv2", 32))
-        kernel = int(model_bundle.get("kernel", 5))
-
-        class BinaryCNN(nn.Module):
-            def __init__(self) -> None:
-                super().__init__()
-                pad = kernel // 2
-                self.conv1 = nn.Conv1d(1, conv1, kernel, padding=pad)
-                self.conv2 = nn.Conv1d(conv1, conv2, kernel, padding=pad)
-                self.relu = nn.ReLU()
-                self.out = nn.Linear(conv2, 1)
-
-            def forward(self, x):
-                x = self.relu(self.conv1(x))
-                x = self.relu(self.conv2(x))
-                x = x.mean(dim=2)
-                return self.out(x).squeeze(1)
-
-        model = BinaryCNN()
-        model.load_state_dict(model_bundle.get("state_dict", {}))
-        model.eval()
-        with torch.no_grad():
-            xt = torch.from_numpy(X_use).float().unsqueeze(1)
-            return model(xt).cpu().numpy().reshape(-1)
 
     raise ValueError(f"Unsupported child model kind: {kind}")
 
@@ -202,7 +116,7 @@ def walk_paths(tree: Any, prefix: Optional[List[str]] = None) -> Dict[str, List[
 
 
 def sct_transform(X: np.ndarray) -> np.ndarray:
-    """SCT Pearson residuals from raw counts (numpy-only), as in the pipeline."""
+    """Analytic Pearson residuals from raw counts with theta = 100."""
     X = np.asarray(X, dtype=np.float64)
     n = X.shape[0]
     lib = X.sum(1)

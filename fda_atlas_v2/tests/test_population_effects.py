@@ -4,7 +4,6 @@ import pytest
 from fda_atlas_v2.population_effects import (
     estimate_population_effects,
     select_population_lead_set,
-    set_primary_cohort_flags,
     validated_human_integrated_control_mask,
 )
 
@@ -99,28 +98,6 @@ def test_population_with_insufficient_donors_cannot_become_leader():
 
     assert leads.loc["X", "lead_status"] == "insufficient_data"
     assert leads.loc["X", "leader_id"] != "X"
-
-
-def test_primary_flags_can_select_integrated_human_without_changing_values():
-    frame = pd.DataFrame(
-        {
-            "species": ["human", "human", "mouse"],
-            "analysis_cohort": [
-                "kamath_control", "control_all", "all_condition_stratified"
-            ],
-            "is_primary_cohort": [True, False, True],
-            "effect": [1.0, 2.0, 3.0],
-        }
-    )
-    repaired = set_primary_cohort_flags(
-        frame,
-        {"human": "control_all", "mouse": "all_condition_stratified"},
-    )
-    assert repaired["is_primary_cohort"].tolist() == [False, True, True]
-    pd.testing.assert_frame_equal(
-        repaired.drop(columns="is_primary_cohort"),
-        frame.drop(columns="is_primary_cohort"),
-    )
 
 
 def test_population_uncertainty_is_stratified_while_donors_remain_equal_weight():

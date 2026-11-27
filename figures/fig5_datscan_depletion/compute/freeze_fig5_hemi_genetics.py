@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Freeze the active hemisphere-stratified Figure 5 display inputs.
+"""Freeze the hemisphere-resolved genetic trajectory, adjusted-estimate, matched-contrast and voxel-concordance inputs.
 
-Run: ``PPMI_ROOT=/path/to/ppmi python freeze_fig5_hemi_genetics.py``
+Run: PPMI_ROOT=/path/to/ppmi python figures/fig5_datscan_depletion/compute/freeze_fig5_hemi_genetics.py
 """
 from __future__ import annotations
 
 import json
 import os
-import sys
 import warnings
 from pathlib import Path
 
@@ -78,26 +77,6 @@ def freeze_driver_trajectory(output_dir: Path = FROZEN) -> None:
         .drop_duplicates("PATNO")[bilateral]
         .mean()
     )
-
-    presymptomatic_rows = (
-        scans[
-            (scans.COHORT_DEFINITION == "Prodromal") & (scans.updrs <= 3)
-        ]
-        .sort_values(["PATNO", "scan_date"])
-        .drop_duplicates("PATNO")
-    )
-    presymptomatic = {
-        carrier: presymptomatic_rows[
-            presymptomatic_rows.carr == carrier
-        ][bilateral].dropna()
-        for carrier in ("none", "LRRK2", "GBA")
-    }
-    early = diagnosed[
-        (diagnosed.yrs_since_onset >= 0) & (diagnosed.yrs_since_onset < 2)
-    ]
-
-    def early_side(group: str, column: str) -> pd.Series:
-        return early[early.grp3 == group][column].dropna()
 
     prodromal_bins = [
         (0, 2),
@@ -174,11 +153,6 @@ def freeze_driver_trajectory(output_dir: Path = FROZEN) -> None:
                 errors.append(values.sem())
         return np.array(x_values), np.array(means), np.array(errors)
 
-    groups = [
-        ("none", "idiopathic"),
-        ("LRRK2", "LRRK2"),
-        ("GBA", "GBA"),
-    ]
     rows = [
         {
             "kind": "hc",
@@ -199,34 +173,7 @@ def freeze_driver_trajectory(output_dir: Path = FROZEN) -> None:
             "n": np.nan,
         },
     ]
-    for carrier, group in groups:
-        values = presymptomatic[carrier]
-        rows.append(
-            {
-                "kind": "presymp",
-                "side": "bilateral",
-                "group": group,
-                "x": np.nan,
-                "mean": float(values.mean()),
-                "sem": float(values.sem()) if len(values) > 1 else 0.0,
-                "n": int(len(values)),
-            }
-        )
-    for side, column in (("MA", more_affected), ("LA", less_affected)):
-        for _, group in groups:
-            values = early_side(group, column)
-            rows.append(
-                {
-                    "kind": "early",
-                    "side": side,
-                    "group": group,
-                    "x": np.nan,
-                    "mean": float(values.mean()),
-                    "sem": float(values.sem()) if len(values) > 1 else 0.0,
-                    "n": int(len(values)),
-                }
-            )
-    for carrier, _ in groups:
+    for carrier in ("none", "LRRK2", "GBA"):
         x_values, means, errors = prodromal_trajectory(carrier)
         for x_value, mean, error in zip(x_values, means, errors):
             rows.append(
@@ -267,97 +214,58 @@ def freeze_driver_trajectory(output_dir: Path = FROZEN) -> None:
             "n": n,
         }
 
-    def slope_row(kind: str, side: str, group: str, subset: pd.DataFrame):
-        model = smf.ols("ly ~ dur", data=subset[subset.grp3 == group]).fit()
-        return stat_row(
-            kind,
-            side,
-            group,
-            mean=float(100 * (np.exp(model.params["dur"]) - 1)),
-            sem=float(model.pvalues["dur"]),
-            n=int(subset[subset.grp3 == group].PATNO.nunique()),
+    decline = diagnosed.dropna(subset=[less_affected, "yrs_since_onset"])
+    decline = decline[
+        (decline.yrs_since_onset >= 0)
+        & (decline.yrs_since_onset < 12)
+        & (decline[less_affected] > 0)
+    ].copy()
+    decline["dur"] = decline.yrs_since_onset
+
+    def gap(frame: pd.DataFrame, low: float, high: float) -> float:
+        window = frame[(frame.dur >= low) & (frame.dur < high)]
+        return (
+            window[window.grp3 == "GBA"][less_affected].mean()
+            - window[window.grp3 == "idiopathic"][less_affected].mean()
         )
 
-    def interaction_row(kind: str, side: str, group: str, subset: pd.DataFrame):
-        pair = subset[subset.grp3.isin(["idiopathic", group])].copy()
-        pair["gg"] = (pair.grp3 == group).astype(int)
-        model = smf.ols("ly ~ dur * gg", data=pair).fit()
-        return stat_row(
-            kind,
-            side,
-            group,
-            mean=float(model.params["dur:gg"]),
-            sem=float(model.pvalues["dur:gg"]),
-        )
-
-    for side, column in (("MA", more_affected), ("LA", less_affected)):
-        decline = diagnosed.dropna(subset=[column, "yrs_since_onset"])
-        decline = decline[
-            (decline.yrs_since_onset >= 0)
-            & (decline.yrs_since_onset < 12)
-            & (decline[column] > 0)
-        ].copy()
-        decline["ly"] = np.log(decline[column])
-        decline["dur"] = decline.yrs_since_onset
-        for group in ("idiopathic", "LRRK2", "GBA"):
-            rows.append(slope_row("diag_slope", side, group, decline))
-        for group in ("LRRK2", "GBA"):
-            rows.append(interaction_row("diag_slope_vs_idio", side, group, decline))
-        under_eight = decline[decline.dur < 8]
-        for group in ("idiopathic", "LRRK2", "GBA"):
-            rows.append(slope_row("diag_slope_lt8", side, group, under_eight))
-        rows.append(
-            interaction_row("diag_slope_lt8_vs_idio", side, "GBA", under_eight)
-        )
-
-        def gap(frame: pd.DataFrame, low: float, high: float) -> float:
-            window = frame[(frame.dur >= low) & (frame.dur < high)]
-            return (
-                window[window.grp3 == "GBA"][column].mean()
-                - window[window.grp3 == "idiopathic"][column].mean()
-            )
-
-        rng = np.random.default_rng(42)
-        patients = {
-            group: decline[decline.grp3 == group].PATNO.unique()
-            for group in ("GBA", "idiopathic")
-        }
-        observed = gap(decline, 4, 12) - gap(decline, 0, 2)
-        bootstrap = []
-        for _ in range(2000):
-            sample = pd.concat(
-                [
-                    decline[
-                        decline.PATNO.isin(
-                            rng.choice(
-                                patients[group], len(patients[group]), replace=True
-                            )
+    rng = np.random.default_rng(42)
+    patients = {
+        group: decline[decline.grp3 == group].PATNO.unique()
+        for group in ("GBA", "idiopathic")
+    }
+    observed = gap(decline, 4, 12) - gap(decline, 0, 2)
+    bootstrap = []
+    for _ in range(2000):
+        sample = pd.concat(
+            [
+                decline[
+                    decline.PATNO.isin(
+                        rng.choice(
+                            patients[group], len(patients[group]), replace=True
                         )
-                    ]
-                    for group in patients
+                    )
                 ]
-            )
-            bootstrap.append(gap(sample, 4, 12) - gap(sample, 0, 2))
-        bootstrap = np.array(bootstrap)
-        low, high = np.percentile(bootstrap, [2.5, 97.5])
-        p_value = float(2 * min(np.mean(bootstrap >= 0), np.mean(bootstrap <= 0)))
-        rows.append(stat_row("gap_early", side, "GBA", mean=float(gap(decline, 0, 2))))
-        rows.append(stat_row("gap_late", side, "GBA", mean=float(gap(decline, 4, 12))))
-        rows.append(
-            stat_row("gap_widening", side, "GBA", mean=float(observed), sem=p_value)
+                for group in patients
+            ]
         )
-        rows.append(
-            stat_row(
-                "gap_widening_ci", side, "GBA", x=float(low), mean=float(high)
-            )
+        bootstrap.append(gap(sample, 4, 12) - gap(sample, 0, 2))
+    bootstrap = np.array(bootstrap)
+    low, high = np.percentile(bootstrap, [2.5, 97.5])
+    p_value = float(2 * min(np.mean(bootstrap >= 0), np.mean(bootstrap <= 0)))
+    rows.append(stat_row("gap_early", "LA", "GBA", mean=float(gap(decline, 0, 2))))
+    rows.append(stat_row("gap_late", "LA", "GBA", mean=float(gap(decline, 4, 12))))
+    rows.append(
+        stat_row("gap_widening", "LA", "GBA", mean=float(observed), sem=p_value)
+    )
+    rows.append(
+        stat_row(
+            "gap_widening_ci", "LA", "GBA", x=float(low), mean=float(high)
         )
+    )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(output_dir / "driver_trajectory_hemi.csv", index=False)
-    print(
-        f"  driver_trajectory_hemi.csv ({len(rows)} rows) "
-        f"HC={healthy_control:.3f} XCAP={prodromal_x_cap:.1f}"
-    )
 
 
 def _build_confound_data():
@@ -519,7 +427,6 @@ def freeze_confound(
                 )
     output_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(bars).to_csv(output_dir / "hemi_confound_bars.csv", index=False)
-    print(f"  hemi_confound_bars.csv ({len(bars)} active rows)")
 
     comparisons = [
         ("idiopathic", "LRRK2"),
@@ -550,9 +457,7 @@ def freeze_confound(
     pd.DataFrame(contrasts).to_csv(
         output_dir / "hemi_confound_contrasts.csv", index=False
     )
-    print(f"  hemi_confound_contrasts.csv ({len(contrasts)} rows)")
 
-    print("  computing MA/LA voxel excess and concordance ...", flush=True)
     voxel = compute_hemisphere_voxel_analysis(
         PPMI,
         locked_bins_path=locked_bins_path,
@@ -564,7 +469,6 @@ def freeze_confound(
         for territory, key in (
             ("Anxa1", "anxa1"),
             ("Sox6", "sox6all"),
-            ("Sox6-rest", "sox6rest"),
         ):
             concordance_rows.append(
                 {
@@ -576,11 +480,6 @@ def freeze_confound(
                     "hi": values[f"ci_{key}"][1],
                     "pval": values[f"p_{key}"],
                     "star": _star(values[f"p_{key}"]),
-                    "dRho": values["dRho"],
-                    "dRho_lo": values["ci"][0],
-                    "dRho_hi": values["ci"][1],
-                    "dRho_p": values["p"],
-                    "dRho_star": _star(values["p"]),
                 }
             )
     pd.DataFrame(concordance_rows).to_csv(
@@ -588,15 +487,7 @@ def freeze_confound(
     )
     pair_count = int(voxel["n_pairs"])
     with (output_dir / "hemi_confound_meta.json").open("w") as handle:
-        json.dump(
-            {
-                "n_pairs": pair_count,
-                "input_volume_count": int(voxel["input_volume_count"]),
-                "input_volume_set_sha256": voxel["input_volume_set_sha256"],
-            },
-            handle,
-        )
-    print(f"  hemi_confound_concordance.csv n_pairs={pair_count}")
+        json.dump({"n_pairs": pair_count}, handle)
 
     excess = voxel["excess_fsl_canon"]
     striatum = voxel["STR_fsl"]
@@ -628,26 +519,9 @@ def freeze_confound(
             (putamen & hemisphere_mask)[x0:x1, y0:y1, z_index].astype(float)
         ).astype(np.float32)
     np.savez_compressed(output_dir / "hemi_confound_inset.npz", **inset)
-    print(f"  hemi_confound_inset.npz (elo={low:.3f} ehi={high:.3f})")
     return voxel
 
 
 if __name__ == "__main__":
     freeze_driver_trajectory()
-    voxel_result = freeze_confound()
-    sys.path.insert(0, str(HERE.parents[2] / "common"))
-    import freeze_provenance as provenance
-
-    upstream = [
-        Path(__file__).resolve(),
-        HERE / "hemisphere_datscan_data.py",
-        HERE / "hemisphere_voxel_analysis.py",
-        HERE / "projection_fields.py",
-        PPMI / "derived/ppmi_scan_datscan.parquet",
-        PPMI / "derived/datscan_recon_cohort.csv",
-        PPMI / "derived/datscan_backbone.parquet",
-        PPMI / "derived/datscan_spatial/anxa1_putaminal_spatial.parquet",
-        *voxel_result["input_paths"],
-    ]
-    provenance.stamp(FROZEN, "fig5_hemi_genetics", list(dict.fromkeys(upstream)))
-    print("done (hemisphere genetics group).")
+    freeze_confound()

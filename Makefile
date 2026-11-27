@@ -60,7 +60,6 @@ fig4:
 	$(PY) $(FIG4)/panel_A_human.py
 	$(PY) $(FIG4)/panel_mouse_enrichment_series.py
 	$(PY) $(FIG4)/panel_mouse_tracing_validation.py
-	$(PY) $(FIG4)/supp_lr_drivers.py
 	$(PY) $(FIG4)/manuscript_stats.py
 
 fig4-preview: fig4

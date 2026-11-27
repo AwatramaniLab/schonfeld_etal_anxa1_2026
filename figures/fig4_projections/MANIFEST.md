@@ -20,7 +20,6 @@ below have no producer here and are available from the authors on request.
 | Supplementary Kraft map | `code/panel_F_kraft.py` | `panelF_kraft_{matrix,sig}.csv` |
 | Supplementary rhesus macaque map | `code/panel_G_macaque.py` | `panelG_macaque_{matrix,sig}.csv` |
 | Supplementary extended human atlas | `compute/render_extended_arm.py`, `BV_ARM=arm1_matched` | `extended_arm/` inputs listed below |
-| Supplementary LR drivers | `code/supp_lr_drivers.py` | five `lr_drivers/*_magnitude.tsv` tables |
 | Manuscript statistics | `code/manuscript_stats.py` | `stats/{LRRK2,Salmani}_{dlvm_com,superbins}.csv`, `panelB_mouse_{matrix,sig}.csv`, `panelD_salmani_{matrix,sig}.csv` |
 | Preview montages `output/fig4_main`, `output/fig4_supp` | `code/assemble_fig4.py` | `output/panels/*.png`, including both extended-atlas PNGs |
 
@@ -50,7 +49,6 @@ python figures/fig4_projections/code/panel_A_human.py
 python figures/fig4_projections/code/panel_D_salmani.py
 python figures/fig4_projections/code/panel_F_kraft.py
 python figures/fig4_projections/code/panel_G_macaque.py
-python figures/fig4_projections/code/supp_lr_drivers.py
 python figures/fig4_projections/code/manuscript_stats.py
 ```
 
@@ -122,8 +120,6 @@ tables under `work/` and frozen tables under `frozen/`:
 | `compute/macaque/build_macaque_receivers.py` | `work/macaque/{receivers_pseudobulk.csv,bin_metadata.csv,receiver_genes.json}` and the same three files under `work/macaque/donor/` | HMBA-BG macaque h5ad, joint-taxonomy sidecars, `donor_metadata.csv` |
 | `compute/macaque/build_rhesus_refit.py` | `work/macaque/refit/{projection_bin_level.tsv,projection_matrix_macaque.tsv}` | `work/macaque/` senders, `work/macaque/donor/` receivers, `work/macaque/lr_pairs_filtered.csv` |
 | `compute/freeze_display_panels.py` | `panelA_human_{matrix,sig}.csv`, `panelF_kraft_{matrix,sig}.csv`, `panelG_macaque_{matrix,sig}.csv` | `work/human/`, `work/kraft/`, `work/macaque/` |
-| `compute/drivers/recon_and_magnitude.py` | `work/drivers/{human,kraft,macaque,mouse_LRRK2,salmani}_recon.csv`, `work/drivers/perfamily_magnitude.csv` | `work/human/`, `work/kraft/`, `work/macaque/`, `work/mouse/` |
-| `compute/freeze_lr_drivers.py` | five `lr_drivers/*_magnitude.tsv` tables and `lr_drivers/LR_PROVENANCE.json` | `work/drivers/`, `work/*/lr_pairs_filtered.csv`, `work/human/finalized_844/` |
 | `compute/render_extended_arm.py` | `output/panels/extended_arm{1,2}_horizontal.{png,pdf}` | `compute/extended_arm/`, `frozen/extended_arm/` |
 
 `compute/lib/` holds the tensor construction, PARAFAC projection, and display-matrix modules the
@@ -159,8 +155,6 @@ python macaque/build_macaque_receivers.py
 python human/select_lr_pairs.py macaque
 python macaque/build_rhesus_refit.py
 python freeze_display_panels.py
-python drivers/recon_and_magnitude.py
-python freeze_lr_drivers.py
 ```
 
 `frozen/mouse_enrichment_fields.npz` and `frozen/mouse_enrichment_{meta,structures,scales}.csv`

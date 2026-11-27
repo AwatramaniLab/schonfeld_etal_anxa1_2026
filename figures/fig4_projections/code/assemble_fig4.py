@@ -39,15 +39,13 @@ def main():
          "Human extended atlas - MERSCOPE + Kraft (arm2)")
     figio.save_panel(fig, OUT / "fig4_main", pad_inches=0.1)
 
-    fig = plt.figure(figsize=(20, 16))
-    gs = GridSpec(3, 3, figure=fig, hspace=0.16, wspace=0.06, height_ratios=[1.0, 1.05, 0.72])
+    fig = plt.figure(figsize=(20, 12))
+    gs = GridSpec(2, 3, figure=fig, hspace=0.16, wspace=0.06, height_ratios=[1.0, 1.05])
     show(fig.add_subplot(gs[0, 0]), "panelD_salmani_projection", "Mouse Salmani (heatmap)")
     show(fig.add_subplot(gs[0, 1]), "panelF_kraft_projection", "Human Kraft (heatmap)")
     show(fig.add_subplot(gs[0, 2]), "panelG_macaque_projection", "Macaque rhesus refit (heatmap)")
     show(fig.add_subplot(gs[1, :]), "extended_arm1_horizontal",
          "Human extended atlas - MERSCOPE only (arm1)")
-    show(fig.add_subplot(gs[2, :]), "lr_drivers",
-         "LR-pair drivers (composite: decomposition x ligand x receptor expression), 5 datasets")
     figio.save_panel(fig, OUT / "fig4_supp", pad_inches=0.1)
 
 
